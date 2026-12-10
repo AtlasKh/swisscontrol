@@ -56,6 +56,27 @@ body { background: linear-gradient(180deg, #F4F7F9 0%, #EAEFF4 100%); color: #3A
 .notify-box.ok { background: #EAF6EE; border-color: #BFE3CB; color: #1E5A33; }
 .notify-box.warn { background: #FDF1E7; border-color: #F2CDAE; color: #7A4A20; }
 .cn-card { padding: 10px; }
+.cn-live { display: flex; justify-content: space-between; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; color: #3FB6A8; letter-spacing: .5px; margin: 0 2px 6px; }
+.cn-simb { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.cn-simb .mini-btn { border: 1.5px solid #3FB6A8; color: #23756B; background: #fff; } .cn-simb .mini-btn.on { background: #3FB6A8; color: #fff; }
+.cn-simb .sim-main { min-width: 92px; }
+.sim-spd { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #7B8E9E; min-width: 110px; } .sim-spd input { flex: 1; accent-color: #3FB6A8; }
+.sim-cut { fill: none; stroke: #3FB6A8; stroke-width: 1.6; stroke-linejoin: round; }
+.sim-rap { fill: none; stroke: #E05A4F; stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
+.cn-stock { fill: none; stroke: #8FA3B8; stroke-width: 1; stroke-dasharray: 6 4; opacity: .7; }
+.cn-els .cn-el { border: 1px solid #E3E8EE; border-radius: 12px; padding: 9px 11px; margin-bottom: 7px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.cn-els .cn-el.on { border: 2px solid #3FB6A8; cursor: default; background: #FBFEFD; }
+.cn-es { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #6B7C8C; }
+.cn-eh { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cn-eh b { color: #23756B; }
+.cn-eb { display: flex; gap: 4px; } .cn-eb .mini-btn { padding: 5px 9px; } .mini-btn.danger { color: #C0392B; }
+.cn-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .cn-3.two { grid-template-columns: 1fr 1fr; }
+.cn-3 .input-group label { white-space: nowrap; }
+.cn-solved { font-style: normal; color: #3FB6A8; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.cn-angb { margin-bottom: 4px; }
+.cn-adv .cn-advr { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #F0F3F6; }
+.cn-adv .cn-advr:last-child { border-bottom: 0; } .cn-adv .mini-btn { white-space: nowrap; }
+
 .cn-hov { margin-top: 6px; padding: 7px 10px; border-radius: 10px; background: #13202F; color: #FFD166; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; min-height: 20px; }
 .cn-hov .muted { color: #8FA3B8; font-family: inherit; font-size: 12px; }
 .cn-cross { stroke: #FFD166; stroke-width: .8; stroke-dasharray: 4 3; opacity: .75; pointer-events: none; }
@@ -85,7 +106,7 @@ body { background: linear-gradient(180deg, #F4F7F9 0%, #EAEFF4 100%); color: #3A
 .cn-ph { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; gap: 8px; }
 .cn-sub { font-size: 11px; font-weight: 800; color: #7B8E9E; text-transform: uppercase; margin: 6px 0; }
 .cn-ang { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: end; margin-bottom: 8px; } .cn-ang .input-group { margin-bottom: 0; } .cn-ang .mini-btn { height: 42px; }
-.cn-code { background: #13202F; color: #E8F0F8; border-radius: 12px; padding: 8px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; max-height: 340px; overflow: auto; }
+.cn-code { position: relative; background: #13202F; color: #E8F0F8; border-radius: 12px; padding: 8px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; max-height: 340px; overflow: auto; }
 .cn-cl { padding: 3px 12px; cursor: pointer; white-space: pre; } .cn-cl.on { background: rgba(255,209,102,.18); color: #FFD166; } .cn-cl.run { background: rgba(226,135,67,.35); }
 .req-item { border: 1px solid #E3E8EE; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
 .req-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -733,7 +754,7 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.25';
+const APP_VERSION = '1.26';
 const APP_DATE = '10.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
@@ -1243,7 +1264,7 @@ function barLiveUpdate(t) {
 
 const views = { list: viewList, machine: viewMachine, tools: viewTools, changes: viewChanges, program: viewProgram, drawing: viewDrawing, calendar: viewCalendar, day: viewDay, bar: viewBar };
 function afterRender() {
-  if (ui.tab === 'threads' && ui.calc === 'cnt') cntAttach();
+  if (ui.tab === 'threads' && ui.calc === 'cnt') { cntAttach(); if (SIM.moves.length) { cancelAnimationFrame(SIM.raf); SIM.moves = []; SIM.i = 0; SIM.t = 0; SIM.play = false; } }
   if (ui.tab === 'schedule' && ui.sched && ui.sched.scrollToday && document.getElementById('roster-wrap')) {
     ui.sched.scrollToday = false; schedScrollToToday();
   }
@@ -2201,7 +2222,7 @@ const CNT = (() => {
     res.path = c.path; res.tip = c.tip;
     const sx = prof.sx === -1 ? -1 : 1, sz = prof.sz === -1 ? -1 : 1;
     const X = p => sx * 2 * p.v, Z = p => sz * p.u;
-    const cyc = prof.cyc === 'G71' || prof.cyc === 'G72' ? prof.cyc : null;
+    const cyc = ['G71', 'G72', 'G73'].includes(prof.cyc) ? prof.cyc : null;
     const cs = prof.cs || {}, F = fmt(+prof.f || 0.1);
     const out = (s, k) => { res.lines.push(s); res.map.push(k == null ? -1 : k); };
     const path = c.path;
@@ -2211,13 +2232,15 @@ const CNT = (() => {
       const uSign = (b.internal ? -1 : 1) * sx, wSign = -sz;
       out(`G0X${fmt(sx * x0)}Z${fmt(sz * (minU - dz))}`);
       if (cyc === 'G71') out(`G71U${fmt(+cs.d || 0.2)}R${fmt(+cs.e || 0.2)}`);
-      else out(`G72W${fmt(+cs.d || 1)}R${fmt(+cs.e || 0.2)}`);
+      else if (cyc === 'G72') out(`G72W${fmt(+cs.d || 1)}R${fmt(+cs.e || 0.2)}`);
+      // G73 — повтор контура: U — общий съём по X (на сторону), W — по Z, R — число проходов
+      else out(`G73U${fmt(uSign * (+cs.i || 0))}W${fmt(wSign * (+cs.k || 0))}R${Math.max(1, Math.round(+cs.n || 1))}`);
       out(`${cyc}P10Q20U${fmt(uSign * (+cs.u || 0))}W${fmt(wSign * (+cs.w || 0))}F${F}`);
       // проверка монотонности для цикла
       if (cyc === 'G71') {
         const dir = Math.sign(path[path.length - 1].b.u - path[0].a.u) || 1;
         if (path.some(e => (e.b.u - e.a.u) * dir < -1e-6)) res.warns.push('G71: контур местами идёт назад по Z — цикл так не обработает (поднутрение)');
-      } else {
+      } else if (cyc === 'G72') {
         const dir = Math.sign(path[path.length - 1].b.v - path[0].a.v) || -1;
         if (path.some(e => (e.b.v - e.a.v) * dir < -1e-6)) res.warns.push('G72: контур местами идёт назад по X — цикл так не обработает');
       }
@@ -2299,6 +2322,7 @@ const CNT_EX = {
     kind: 'int', sp: 'main', sx: 1, sz: 1, rn: 0.4, f: 0.08, fmt: 'A', cyc: 'none' }) }
 };
 ui.cnt = (() => { try { const s = JSON.parse(localStorage.getItem('sc_cnt') || 'null'); if (s && Array.isArray(s.pts) && s.pts.length >= 2) return Object.assign(CNT_DEF(), s); } catch (e) {} return CNT_DEF(); })();
+setTimeout(() => cntNorm(ui.cnt), 0);
 ui.cntView = null; ui.cntHist = []; ui.cntHl = null;
 let cntSaveT = null;
 function cntSave() { clearTimeout(cntSaveT); cntSaveT = setTimeout(() => { try { localStorage.setItem('sc_cnt', JSON.stringify(ui.cnt)); } catch (e) {} }, 400); }
@@ -2350,6 +2374,11 @@ function cntSvg(r) {
     if (ui.cntHl != null && r.path[ui.cntHl]) hl = `<path d="${cntPathD([r.path[ui.cntHl]])}" class="cn-hl"/>`;
   }
   const axisY = cY(0).toFixed(1), z0 = cX(0).toFixed(1);
+  let stockL = '';
+  if (c.cyc !== 'none' && +c.cs.x0 > 0 && b.chain.length) {
+    const us = b.chain.flatMap(e => [e.a.u, e.b.u]), sv = (+c.cs.x0) / 2, ua = Math.min(...us) - (c.cs.dz == null ? 1 : +c.cs.dz), ub = Math.max(...us);
+    stockL = `<path d="M${cX(ua).toFixed(1)} ${cY(sv).toFixed(1)}L${cX(ub).toFixed(1)} ${cY(sv).toFixed(1)}M${cX(ua).toFixed(1)} ${cY(-sv).toFixed(1)}L${cX(ub).toFixed(1)} ${cY(-sv).toFixed(1)}" class="cn-stock"/>`;
+  }
   const handles = c.pts.map((p, i) => {
     const x = cX(+p.z || 0).toFixed(1), y = cY((+p.x || 0) / 2).toFixed(1), on = i === c.sel;
     return `<g data-pi="${i}"><circle cx="${x}" cy="${y}" r="17" class="cn-hit"/><circle cx="${x}" cy="${y}" r="${on ? 7.5 : 6}" class="cn-pt ${on ? 'on' : ''}"/><text x="${x}" y="${(+y - 11).toFixed(1)}" class="cn-num">${i + 1}</text></g>`;
@@ -2363,13 +2392,14 @@ function cntSvg(r) {
     <line x1="${z0}" y1="0" x2="${z0}" y2="${CNT_VH}" class="cn-z0"/>
     <text x="${(+z0 + 3).toFixed(1)}" y="12" class="cn-ax">Z0</text>
     <text x="${CNT_VW - 26}" y="${(+axisY - 4).toFixed(1)}" class="cn-ax">${zdir}→</text>
-    ${part}${cont}${prog}${hl}${tps}<g id="cnt-cross"></g>${handles}<g id="cnt-tool"></g>${selLbl}
+    ${stockL}${part}${cont}${prog}${hl}${tps}<g id="cnt-cross"></g>${handles}<g id="cnt-tool"></g>${selLbl}
   </svg>`;
 }
 
 const cntMsgs = r => (r.errs.length ? `<div class="warn-box" style="background:#FDECEA;border-color:#F5C2BC;color:#8B2A1E">${r.errs.map(esc).join('<br>')}</div>` : '') +
   (r.warns.length ? `<div class="warn-box">${r.warns.map(esc).join('<br>')}</div>` : '');
 const cntCode = r => r.lines.map((l, i) => `<div class="cn-cl ${r.map[i] != null && r.map[i] === ui.cntHl ? 'on' : ''}" data-act="cntHl" data-k="${r.map[i]}" data-li="${i}">${esc(l)}</div>`).join('');
+const cntInT = (id, label, v, ph) => `<div class="input-group"><label>${label}</label><input type="text" id="${id}" value="${esc(String(v))}" placeholder="${esc(ph || '')}"></div>`;
 const cntIn = (id, label, v, extra) => `<div class="input-group"><label>${label}</label><input type="text" inputmode="decimal" id="${id}" value="${esc(String(v))}" ${extra || ''}></div>`;
 const cntAngOf = i => {
   const p = ui.cnt.pts, a = p[i - 1], b = p[i];
@@ -2379,33 +2409,20 @@ const cntAngOf = i => {
   return CNT.fmt(Math.atan2(Math.abs(dr), Math.abs(dz)) * 180 / Math.PI);
 };
 
-function cntPointCard() {
-  const c = ui.cnt, i = c.sel, p = c.pts[i];
-  if (!p) return '';
-  const n = c.pts.length, seg = p.seg || { t: 'line' }, cor = p.cor || { t: 'none' };
-  const out = `X${CNT.fmt(c.sx * (+p.x || 0))} Z${CNT.fmt(c.sz * (+p.z || 0))}`;
-  let html = `<div class="ui-card"><div class="cn-ph"><b>Точка ${i + 1}</b><span class="muted">в коде: ${out}</span></div>
-    <div class="two-col">${cntIn('cp-x', 'Ø (диаметр)', CNT.fmt(+p.x || 0))}${cntIn('cp-z', 'Z (от торца)', CNT.fmt(+p.z || 0))}</div>`;
-  if (i > 0) {
-    html += `<div class="cn-sub">Отрезок от точки ${i} к точке ${i + 1}</div>` + seg_('cntSeg', seg.t, [['line', 'Прямая'], ['arc', 'Дуга R']]);
-    if (seg.t === 'arc') html += `<div class="two-col">${cntIn('cp-ar', 'Радиус дуги R', CNT.fmt(+seg.r || 0))}<div class="input-group"><label>Форма</label>${seg_('cntCvx', seg.cvx ? '1' : '0', [['1', 'Выпуклая'], ['0', 'Вогнутая']])}</div></div>`;
-    else html += `<div class="cn-ang">${cntIn('cp-ang', 'Угол к оси Z, °', cntAngOf(i))}<button class="mini-btn" data-act="cntAngZ">по углу → Z</button><button class="mini-btn" data-act="cntAngX">по углу → Ø</button></div>`;
-  }
-  if (i > 0 && i < n - 1) {
-    html += `<div class="cn-sub">Угол в этой точке</div>` + seg_('cntCor', cor.t, [['none', 'Острый'], ['C', 'Фаска C'], ['CA', 'Фаска L×°'], ['R', 'Радиус R']]);
-    if (cor.t === 'C') html += cntIn('cp-cv', 'Фаска C, мм (по обеим сторонам)', CNT.fmt(+cor.v || 0));
-    if (cor.t === 'R') html += cntIn('cp-cv', 'Радиус R, мм', CNT.fmt(+cor.v || 0));
-    if (cor.t === 'CA') html += `<div class="two-col">${cntIn('cp-cv', 'Длина по Z, мм', CNT.fmt(+cor.v || 0))}${cntIn('cp-ca', 'Угол к оси, °', CNT.fmt(+cor.a || 45))}</div>`;
-  }
-  html += `<div class="two-col mt"><button class="action-button secondary" data-act="cntAdd">+ точка после</button><button class="action-button secondary" data-act="cntDel" ${n <= 2 ? 'disabled' : ''}>✕ удалить точку</button></div></div>`;
-  return html;
-}
 const seg_ = (act, cur, opts) => `<div class="seg">${opts.map(([v, l]) => `<div class="seg-i ${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</div>`).join('')}</div>`;
-
 function viewContour() {
-  const c = ui.cnt, r = cntR();
+  const c = cntNorm(ui.cnt), r = cntR(), pg = cntProg(r), P = c.pg;
   const cyc = c.cyc !== 'none';
   const signs = `X${c.sx < 0 ? '−' : '+'} Z${c.sz < 0 ? '−' : '+'}`;
+  const cycFields = c.cyc === 'G73'
+    ? `<div class="two-col">${cntIn('cs-x0', 'Ø заготовки', CNT.fmt(+c.cs.x0 || 0))}${cntIn('cs-dz', 'Отход по Z от торца', CNT.fmt(c.cs.dz == null ? 1 : +c.cs.dz))}
+        ${cntIn('cs-i', 'Съём по X U (на сторону)', CNT.fmt(+c.cs.i || 0))}${cntIn('cs-k', 'Съём по Z W', CNT.fmt(+c.cs.k || 0))}
+        ${cntIn('cs-n', 'Число проходов R', String(Math.max(1, Math.round(+c.cs.n || 1))))}${cntIn('cs-u', 'Припуск по X (на Ø)', CNT.fmt(+c.cs.u || 0))}
+        ${cntIn('cs-w', 'Припуск по Z', CNT.fmt(+c.cs.w || 0))}</div>`
+    : `<div class="two-col">${cntIn('cs-x0', 'Ø начала цикла', CNT.fmt(+c.cs.x0 || 0))}${cntIn('cs-dz', 'Отход по Z от торца', CNT.fmt(c.cs.dz == null ? 1 : +c.cs.dz))}
+        ${cntIn('cs-d', c.cyc === 'G71' ? 'Глубина U (на сторону)' : 'Глубина W (по Z)', CNT.fmt(+c.cs.d || 0))}${cntIn('cs-e', 'Отскок R', CNT.fmt(+c.cs.e || 0))}
+        ${cntIn('cs-u', 'Припуск по X (на Ø)', CNT.fmt(+c.cs.u || 0))}${cntIn('cs-w', 'Припуск по Z', CNT.fmt(+c.cs.w || 0))}</div>`;
+  const full = P.out === 'full';
   return header('Контур', 'расчёт точек и G-код · Fanuc', true) +
     `<div class="ui-card cn-top">
       ${seg_('cntKind', c.kind, [['ext', 'Наружный'], ['int', 'Внутренний']])}
@@ -2415,58 +2432,389 @@ function viewContour() {
       <div class="muted">Знаки в коде: <b>${signs}</b>${+c.rn > 0 ? ' · координаты с поправкой на R' + CNT.fmt(+c.rn) : ' · без поправки на радиус'}</div>
     </div>
     <div class="ui-card cn-card">
+      <div class="cn-live"><span>● ${cyc ? c.cyc + (c.cs.g70 === false ? '' : ' + G70') : 'ЧИСТОВОЙ ПРОХОД'}</span><span>${c.pts.length - 1} элем.</span></div>
       <div id="cnt-wrap" class="cn-wrap">${cntSvg(r)}</div>
       <div id="cnt-hov" class="cn-hov">${CNT_HOV_HINT}</div>
+      <div class="cn-simb">
+        <button class="mini-btn sim-main" id="sim-play" data-act="simPlay">▶ Пуск</button>
+        <button class="mini-btn" data-act="simStep" title="Один ход">⏭ Шаг</button>
+        <button class="mini-btn ${SIM.sbk ? 'on' : ''}" id="sim-sbk" data-act="simSbk" title="Покадрово: остановка после каждого хода">SBK</button>
+        <button class="mini-btn" data-act="simRestart" title="Сначала">⟳</button>
+        <label class="sim-spd">×<input type="range" id="sim-speed" min="0" max="100" value="${SIM.speed}"></label>
+      </div>
       <div class="cn-tools">
         <button class="mini-btn" data-act="cntUndo" ${ui.cntHist.length ? '' : 'disabled'}>↶ Отмена</button>
         <button class="mini-btn" data-act="cntFit">⤢ Вписать</button>
         <span class="cn-snap">шаг ${[0.01, 0.1, 0.5, 1].map(s => `<span class="chip ${c.snap === s ? 'on' : ''}" data-act="cntSnap" data-v="${s}">${s}</span>`).join('')}</span>
       </div>
-      <div class="muted" style="margin-top:6px">Тяни точку пальцем · двумя пальцами — масштаб, одним по пустому месту — сдвиг · тап по точке — точные размеры · тап по пустому месту или курсор мыши — координата.${+c.rn > 0 ? ' <span style="color:#E28743">Пунктир</span> — траектория условной вершины с поправкой.' : ''}</div>
+      <div class="muted" style="margin-top:6px">Тяни точку пальцем · двумя пальцами — масштаб, одним по пустому месту — сдвиг · тап по точке — её элемент ниже · курсор мыши или тап по пустому месту — координата.${+c.rn > 0 ? ' <span style="color:#E28743">Пунктир</span> — траектория условной вершины с поправкой.' : ''}</div>
     </div>
-    ${cntPointCard()}
+    ${cntElems()}
     <div class="ui-card">
-      <div class="cn-ph"><b>Программа</b><span class="muted">${esc(c.cyc === 'none' ? 'чистовой проход' : c.cyc + (c.cs.g70 === false ? '' : ' + G70'))}</span></div>
+      <div class="cn-ph"><b>Программа · Fanuc</b><span class="muted">${pg.lines.length} строк</span></div>
+      ${seg_('cntOut', P.out, [['cnt', 'Только контур'], ['full', 'Вся программа']])}
+      ${full ? `<div class="two-col">${cntIn('pg-num', 'Номер программы O…', P.num)}${cntInT('pg-cmt', 'Комментарий', P.cmt, 'kontur vtulki')}
+        ${cntIn('pg-t', 'Инструмент T', P.t)}${cntInT('pg-tc', 'Имя инструмента', P.tc, 'prohodnoy')}</div>
+        ${seg_('cntSm', P.sm, [['G97', 'G97 · обороты S'], ['G96', 'G96 · скорость Vc']])}
+        <div class="two-col">${cntIn('pg-s', P.sm === 'G96' ? 'Vc, м/мин (S)' : 'Обороты S', String(P.s))}${P.sm === 'G96' ? cntIn('pg-smax', 'Ограничение G50 S', String(P.smax)) : '<div></div>'}</div>
+        <div class="two-col">${seg_('cntM', P.m, [['M03', 'M03'], ['M04', 'M04']])}${seg_('cntCool', P.cool ? '1' : '0', [['1', 'СОЖ M8'], ['0', 'Без СОЖ']])}</div>
+        ${seg_('cntEnd', P.end, [['M30', 'Конец M30'], ['M99', 'Подпрограмма M99'], ['none', 'Без конца']])}` : ''}
       <div id="cnt-msgs">${cntMsgs(r)}</div>
-      <div id="cnt-code" class="cn-code">${cntCode(r)}</div>
-      <div class="two-col mt"><button class="action-button orange" id="cnt-copy" data-act="cntCopy">📋 Копировать</button><button class="action-button secondary" data-act="cntSim">▶ Симуляция</button></div>
-      <button class="action-button secondary mt" data-act="cntFile">💾 Файл для станка (флешка)</button>
+      <div id="cnt-code" class="cn-code">${cntCode(pg)}</div>
+      <div class="two-col mt"><button class="action-button orange" id="cnt-copy" data-act="cntCopy">📋 Копировать</button><button class="action-button secondary" data-act="cntFile">💾 Файл для станка</button></div>
     </div>
+    ${cntAdvice(r)}
     <div class="ui-card">
       <div class="section-title">Вывод и цикл</div>
       ${seg_('cntFmt', c.fmt, [['A', 'Фаски через ,A'], ['full', 'Полные координаты']])}
-      ${seg_('cntCyc', c.cyc, [['none', 'Без цикла'], ['G71', 'G71 (вдоль)'], ['G72', 'G72 (торец)']])}
-      ${cyc ? `<div class="two-col">${cntIn('cs-x0', 'Ø начала цикла', CNT.fmt(+c.cs.x0 || 0))}${cntIn('cs-dz', 'Отход по Z от торца', CNT.fmt(c.cs.dz == null ? 1 : +c.cs.dz))}
-        ${cntIn('cs-d', c.cyc === 'G71' ? 'Глубина U (на сторону)' : 'Глубина W (по Z)', CNT.fmt(+c.cs.d || 0))}${cntIn('cs-e', 'Отскок R', CNT.fmt(+c.cs.e || 0))}
-        ${cntIn('cs-u', 'Припуск по X (на Ø)', CNT.fmt(+c.cs.u || 0))}${cntIn('cs-w', 'Припуск по Z', CNT.fmt(+c.cs.w || 0))}</div>
-        ${seg_('cntG70', c.cs.g70 === false ? '0' : '1', [['1', 'С чистовым G70'], ['0', 'Без G70']])}` : ''}
+      ${seg_('cntCyc', c.cyc, [['none', 'Без цикла'], ['G71', 'G71 вдоль'], ['G72', 'G72 торец'], ['G73', 'G73 повтор']])}
+      ${cyc ? cycFields + seg_('cntG70', c.cs.g70 === false ? '0' : '1', [['1', 'С чистовым G70'], ['0', 'Без G70']]) : ''}
       <div class="two-col mt"><button class="action-button secondary" data-act="cntEx">📂 Примеры</button><button class="action-button secondary" data-act="cntNew">🗋 Новый контур</button></div>
       <div class="muted mt">Перед первой деталью проверьте программу в графике станка или на воздухе. Если дуги на станке идут не в ту сторону — <a class="link-btn" data-act="cntInv">${c.inv ? 'вернуть G2/G3 как было' : 'поменять G2↔G3'}</a>.</div>
     </div>`;
 }
 
 /* обновление без полной перерисовки (во время перетаскивания и ввода) */
-function cntUpdate() {
-  const r = cntR();
-  const w = document.getElementById('cnt-wrap'); if (w) w.innerHTML = cntSvg(r);
-  const cd = document.getElementById('cnt-code'); if (cd) cd.innerHTML = cntCode(r);
+function cntUpdate(keepSim) {
+  const r = cntR(), pg = cntProg(r);
+  if (!keepSim) { cancelAnimationFrame(SIM.raf); SIM.moves = []; SIM.i = 0; SIM.t = 0; SIM.play = false; simBar(); }
+  const w = document.getElementById('cnt-wrap'); if (w) { w.innerHTML = cntSvg(r); if (keepSim) simDraw(); }
+  const cd = document.getElementById('cnt-code'); if (cd) cd.innerHTML = cntCode(pg);
   const ms = document.getElementById('cnt-msgs'); if (ms) ms.innerHTML = cntMsgs(r);
-  const p = ui.cnt.pts[ui.cnt.sel];
+  const c = ui.cnt, p = c.pts[c.sel];
   if (p) {
     const set = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
-    set('cp-x', CNT.fmt(+p.x || 0)); set('cp-z', CNT.fmt(+p.z || 0)); set('cp-ang', cntAngOf(ui.cnt.sel));
-    const ph = document.querySelector('.cn-ph .muted'); if (ph && ph.closest('.ui-card').querySelector('#cp-x')) ph.textContent = `в коде: X${CNT.fmt(ui.cnt.sx * (+p.x || 0))} Z${CNT.fmt(ui.cnt.sz * (+p.z || 0))}`;
+    const prev = c.pts[c.sel - 1];
+    set('cp-x', CNT.fmt(+p.x || 0)); set('cp-z', CNT.fmt(c.zm === 'len' && prev ? (+p.z || 0) - (+prev.z || 0) : (+p.z || 0))); set('cp-ang', cntAngOf(c.sel));
+    const eo = document.getElementById('cnt-eout'); if (eo) eo.textContent = cntOutTxt(p);
   }
+  c.pts.forEach((q, i) => { const el = document.getElementById('cnt-er-' + i); if (el) el.textContent = cntElSum(i); });
   cntSave();
   return r;
 }
 const cntSnapV = v => { const s = ui.cnt.snap || 0.1; return Math.round(Math.round(v / s) * s * 1000) / 1000; };
+
+
+/* ---------- настройки «вся программа» и нормализация состояния ---------- */
+const CNT_PG = () => ({ out: 'cnt', num: '1000', cmt: '', t: '0303', tc: '', sm: 'G97', s: 2000, smax: 3000, m: 'M03', cool: true, end: 'M30' });
+function cntNorm(c) {
+  c.pg = Object.assign(CNT_PG(), c.pg || {});
+  c.cs = Object.assign({ x0: 0, dz: 1, d: 0.2, e: 0.2, u: 0, w: 0, g70: true, i: 1, k: 0, n: 3 }, c.cs || {});
+  c.zm = c.zm === 'len' ? 'len' : 'abs';
+  return c;
+}
+const cntPgNum = v => String(v || '1000').replace(/\D/g, '').slice(0, 8).padStart(4, '0');
+
+/* программа для показа: только контур или целиком (шапка, подвод, отвод, конец) */
+function cntProg(r) {
+  const c = ui.cnt, pg = c.pg, lines = [], map = [];
+  const push = (l, k) => { lines.push(l); map.push(k == null ? -1 : k); };
+  const full = pg.out === 'full' && r.path.length > 0;
+  const sx = c.sx === -1 ? -1 : 1, sz = c.sz === -1 ? -1 : 1, F = CNT.fmt, dz = c.cs.dz == null ? 1 : +c.cs.dz;
+  const minU = r.path.length ? Math.min(...r.path.map(e => Math.min(e.a.u, e.b.u))) : 0;
+  if (full) {
+    const cm = ncComment(pg.cmt), tcm = ncComment(pg.tc);
+    push('%'); push(`O${cntPgNum(pg.num)}${cm ? '(' + cm + ')' : ''}`);
+    push('G0G21G40G80G99');
+    push(`T${String(pg.t || '0101').replace(/\D/g, '').slice(0, 4).padStart(4, '0')}${tcm ? '(' + tcm + ')' : ''}`);
+    if (pg.cool) push('M8');
+    if (pg.sm === 'G96') { push(`G50S${Math.round(+pg.smax || 3000)}`); push('G99G96'); } else push('G99G97');
+    push(`${pg.m === 'M04' ? 'M04' : 'M03'}S${Math.round(+pg.s || 1000)}`);
+    if (c.cyc === 'none') { const f = r.path[0].a; push(`G0X${F(sx * 2 * f.v)}Z${F(sz * (f.u - dz))}`); }
+  }
+  const startLi = lines.length;
+  r.lines.forEach((l, i) => push(l, r.map[i]));
+  if (full) {
+    const maxD = Math.max(+c.cs.x0 || 0, ...c.pts.map(p => +p.x || 0));
+    if (c.kind === 'int') push(`G0Z${F(sz * (minU - dz))}`); else push(`G0X${F(sx * (maxD + 2))}`);
+    if (pg.end === 'M30') { if (pg.cool) push('M9'); push('M5'); push('M30'); } else if (pg.end === 'M99') push('M99');
+    push('%');
+  }
+  return { lines, map, startLi, full, cycLi: lines.findIndex(l => /^G7[123]P10/.test(l)), g70Li: lines.findIndex(l => /^G70/.test(l)), approachLi: full && c.cyc === 'none' ? startLi - 1 : lines.findIndex(l => /^G0X.*Z/.test(l)) };
+}
+
+/* ---------- список элементов (как в референсе): угол · конечный Ø · конечный Z · +R/+C ---------- */
+const cntElName = p => (p.seg && p.seg.t === 'arc' ? 'Дуга' : 'Прямая');
+function cntElSum(i) {
+  const c = ui.cnt, p = c.pts[i], cor = p.cor || {};
+  let s = `Ø${CNT.fmt(+p.x || 0)} · Z${CNT.fmt(+p.z || 0)}`;
+  if (i > 0) {
+    if (p.seg && p.seg.t === 'arc') s += ` · R${CNT.fmt(+p.seg.r || 0)} ${p.seg.cvx ? 'выпукл.' : 'вогн.'}`;
+    else { const a = cntAngOf(i); if (a !== '' && +a !== 0 && +a !== 90) s += ` · ${a}°`; }
+  }
+  if (i > 0 && i < c.pts.length - 1 && +cor.v > 0) s += cor.t === 'C' ? ` · +C${CNT.fmt(+cor.v)}` : cor.t === 'R' ? ` · +R${CNT.fmt(+cor.v)}` : cor.t === 'CA' ? ` · +C${CNT.fmt(+cor.v)}×${CNT.fmt(+cor.a || 45)}°` : '';
+  return s;
+}
+const cntOutTxt = p => `в коде: X${CNT.fmt(ui.cnt.sx * (+p.x || 0))} Z${CNT.fmt(ui.cnt.sz * (+p.z || 0))}`;
+function cntElemEdit(i) {
+  const c = ui.cnt, p = c.pts[i], n = c.pts.length, seg = p.seg || { t: 'line' }, cor = p.cor || { t: 'none' }, prev = c.pts[i - 1];
+  const zv = c.zm === 'len' && prev ? (+p.z || 0) - (+prev.z || 0) : (+p.z || 0);
+  let h = `<div class="cn-eh"><b>${i === 0 ? 'Начальная точка' : i + '. ' + cntElName(p)}</b><span class="cn-eb">
+      <button class="mini-btn" data-act="cntMove" data-d="-1" ${i <= 0 ? 'disabled' : ''} title="Выше">↑</button>
+      <button class="mini-btn" data-act="cntMove" data-d="1" ${i >= n - 1 ? 'disabled' : ''} title="Ниже">↓</button>
+      <button class="mini-btn" data-act="cntDup" title="Копия элемента">⧉</button>
+      <button class="mini-btn danger" data-act="cntDel" ${n <= 2 ? 'disabled' : ''}>Удалить</button></span></div>
+    <div class="muted" id="cnt-eout" style="margin-bottom:6px">${cntOutTxt(p)}</div>`;
+  if (i > 0) {
+    h += seg_('cntSeg', seg.t, [['line', 'Прямая'], ['arc', 'Дуга R']]);
+    if (seg.t === 'arc') h += `<div class="two-col">${cntIn('cp-ar', 'Радиус дуги R', CNT.fmt(+seg.r || 0))}<div class="input-group"><label>Форма</label>${seg_('cntCvx', seg.cvx ? '1' : '0', [['1', 'Выпуклая'], ['0', 'Вогнутая']])}</div></div>`;
+  }
+  const angOn = i > 0 && seg.t !== 'arc';
+  h += `<div class="cn-3 ${angOn ? '' : 'two'}">${angOn ? cntIn('cp-ang', 'Угол° <i class="cn-solved">расчёт</i>', cntAngOf(i)) : ''}${cntIn('cp-x', i ? 'Конечный Ø' : 'Ø', CNT.fmt(+p.x || 0))}${cntIn('cp-z', i ? (c.zm === 'len' ? 'Длина по Z' : 'Конечный Z') : 'Z', CNT.fmt(zv))}</div>`;
+  if (i > 0) h += seg_('cntZm', c.zm, [['len', 'Длина по Z'], ['abs', 'Абсолютный Z']]);
+  if (angOn) h += `<div class="two-col cn-angb"><button class="mini-btn" data-act="cntAngZ">по углу → Z</button><button class="mini-btn" data-act="cntAngX">по углу → Ø</button></div>`;
+  if (i > 0 && i < n - 1) {
+    h += `<div class="cn-sub">На этом углу</div>` + seg_('cntCor', cor.t, [['none', 'Острый'], ['C', '+C фаска'], ['CA', '+C L×°'], ['R', '+R радиус']]);
+    if (cor.t === 'C') h += cntIn('cp-cv', 'Фаска C, мм (по обеим сторонам)', CNT.fmt(+cor.v || 0));
+    if (cor.t === 'R') h += cntIn('cp-cv', 'Радиус R, мм', CNT.fmt(+cor.v || 0));
+    if (cor.t === 'CA') h += `<div class="two-col">${cntIn('cp-cv', 'Длина по Z, мм', CNT.fmt(+cor.v || 0))}${cntIn('cp-ca', 'Угол к оси, °', CNT.fmt(+cor.a || 45))}</div>`;
+  }
+  h += `<button class="action-button secondary mt" data-act="cntAdd">+ элемент после</button>`;
+  return h;
+}
+function cntElems() {
+  const c = ui.cnt;
+  let html = `<div class="ui-card cn-els"><div class="cn-ph"><b>Элементы контура</b><span class="muted">${c.pts.length - 1} элем. · тап — редактировать</span></div>`;
+  c.pts.forEach((p, i) => {
+    const on = i === c.sel;
+    html += on ? `<div class="cn-el on">${cntElemEdit(i)}</div>`
+      : `<div class="cn-el" data-act="cntSel" data-i="${i}"><b>${i === 0 ? 'Начало' : i + '. ' + cntElName(p)}</b><span id="cnt-er-${i}" class="cn-es">${cntElSum(i)}</span></div>`;
+  });
+  return html + `<button class="action-button secondary mt" data-act="cntAddEnd">+ элемент в конец</button></div>`;
+}
+
+/* ---------- подсказка: какой цикл и какая пластина подойдут контуру ---------- */
+function cntAnalyze(r) {
+  const c = ui.cnt, b = r.build;
+  if (!b || !b.chain.length) return null;
+  const ext = c.kind !== 'int', sg = ext ? 1 : -1;
+  let thMax = -90, minR = Infinity, sharpIn = 0, back = false;
+  b.chain.forEach((e, k) => {
+    const pts = CNT.sample(e, 0.05);
+    for (let j = 1; j < pts.length; j++) {
+      const du = pts[j].u - pts[j - 1].u, dv = pts[j].v - pts[j - 1].v, L = Math.hypot(du, dv);
+      if (L < 1e-9) continue;
+      // нормаль от материала к инструменту; θ — её наклон от радиального направления в сторону +Z (вглубь детали)
+      const nu = -dv / L * b.nm, nv = du / L * b.nm, th = Math.atan2(nu, sg * nv) * 180 / Math.PI;
+      if (th > thMax) thMax = th;
+      if (th > 90.5) back = true;
+    }
+    if (e.t === 'A') { const concave = (e.ccw ? -1 : 1) * b.nm < 0; if (concave) minR = Math.min(minR, e.r); }
+    const nx = b.chain[k + 1];
+    if (nx) {
+      const t1 = e.t === 'L' ? { u: e.b.u - e.a.u, v: e.b.v - e.a.v } : null, t2 = nx.t === 'L' ? { u: nx.b.u - nx.a.u, v: nx.b.v - nx.a.v } : null;
+      if (t1 && t2) { const cr = t1.u * t2.v - t1.v * t2.u; if (Math.abs(cr) > 1e-9 && Math.sign(cr) === b.nm) sharpIn++; }
+    }
+  });
+  const vs = b.chain.flatMap(e => CNT.sample(e, 0.2).map(p => sg * p.v)), us = b.chain.flatMap(e => [e.a.u, e.b.u]);
+  const stockR = (+c.cs.x0 || Math.max(...c.pts.map(p => +p.x || 0))) / 2;
+  const depth = Math.max(0, ext ? stockR - Math.min(...vs) / sg * sg : Math.max(...vs.map(v => -v)) - stockR);
+  const prof = ext ? Math.min(...vs) : null;
+  const len = Math.max(...us) - Math.min(...us);
+  const minD = Math.max(0.1, 2 * Math.min(...b.chain.flatMap(e => [Math.abs(e.a.v), Math.abs(e.b.v)]).filter(v => v > 0.05)) || 1);
+  return { thMax, back, minR, sharpIn, depth, len, minD, ext, stockR, prof };
+}
+const CNT_NOSE = [[0.8, '08'], [0.4, '04'], [0.2, '02'], [0.1, '01']];
+function cntAdvice(r) {
+  const a = cntAnalyze(r); if (!a) return '';
+  const c = ui.cnt;
+  // цикл
+  let cyc, why;
+  if (a.back) { cyc = 'G73'; why = 'в контуре есть поднутрение (поверхность смотрит назад по Z) — G71/G72 его не возьмут, G73 повторяет форму контура'; }
+  else if (a.depth <= 0.6) { cyc = 'none'; why = `снимать всего ~${CNT.fmt(a.depth)} мм на сторону — хватит чистового прохода без цикла`; }
+  else if (a.thMax > 2) { cyc = 'G71'; why = 'есть карманы/спуски, но Z идёт в одну сторону — G71 типа II (0i-TF умеет) их выберет'; }
+  else if (a.depth > a.len * 1.5) { cyc = 'G72'; why = `съём в основном по торцу: глубина ${CNT.fmt(a.depth)} мм на сторону при длине ${CNT.fmt(a.len)} мм`; }
+  else { cyc = 'G71'; why = `съём в основном вдоль оси: длина ${CNT.fmt(a.len)} мм, глубина ${CNT.fmt(a.depth)} мм на сторону`; }
+  const cycName = { none: 'без цикла', G71: 'G71 (вдоль)', G72: 'G72 (торец)', G73: 'G73 (повтор контура)' }[cyc];
+  // пластина: форма по нужному заднему углу, радиус — по самому маленькому вогнутому радиусу
+  const th = Math.max(0, a.thMax);
+  let shape, iso, note;
+  if (th <= 2) { shape = 'C · ромб 80°'; iso = 'CCGT 0602'; note = 'спусков нет — самая прочная форма'; }
+  else if (th <= 27) { shape = 'D · ромб 55°'; iso = 'DCGT 0702'; note = `самый крутой спуск ${CNT.fmt(th)}° — D на державке 93° берёт до ~27°`; }
+  else if (th <= 50) { shape = 'V · ромб 35°'; iso = 'VCGT 1103'; note = `спуск ${CNT.fmt(th)}° — нужна V 35° на державке 93° (до ~50°)`; }
+  else if (th <= 72) { shape = 'V · ромб 35°'; iso = 'VCGT 1103'; note = `спуск ${CNT.fmt(th)}° — V 35° на державке 107,5° (до ~70°)`; }
+  else { shape = 'V 35° + обратный резец'; iso = 'VCGT 1103'; note = `есть поверхность под ${CNT.fmt(Math.min(th, 180))}° (тыльный торец/поднутрение) — проходным её не взять, нужен обратный (левый) или канавочный резец`; }
+  let lim = Math.min(a.minR, 0.4);                        // на швейцарцах детали мелкие — больше r0.4 не советуем
+  if (a.minD < 3 || a.sharpIn) lim = Math.min(lim, 0.2);
+  const nose = (CNT_NOSE.find(([v]) => v <= lim + 1e-9) || [0.1, '01']);
+  const why2 = a.minR < Infinity ? `самый маленький вогнутый радиус R${CNT.fmt(a.minR)} — радиус пластины не больше него` : a.sharpIn ? `в ${a.sharpIn} острых внутренних углах останется радиус пластины — чем меньше r, тем лучше` : a.minD < 3 ? 'маленький диаметр — меньше радиус, меньше отжим' : 'вогнутых радиусов нет';
+  const curR = +c.rn || 0;
+  return `<div class="ui-card cn-adv"><div class="section-title">💡 Подсказка</div>
+    <div class="cn-advr"><div><b>Цикл: ${cycName}</b><div class="muted">${esc(why)}</div></div>${c.cyc === cyc ? '<span class="att-tag">выбран</span>' : `<button class="mini-btn ok" data-act="cntCycSet" data-v="${cyc}">Взять</button>`}</div>
+    <div class="cn-advr"><div><b>Пластина: ${esc(shape)} · r${CNT.fmt(nose[0])}</b><div class="muted">например <b>${iso}${nose[1]}</b> — ${esc(note)}; ${esc(why2)}</div></div>${Math.abs(curR - nose[0]) < 1e-9 ? '<span class="att-tag">в расчёте</span>' : `<button class="mini-btn ok" data-act="cntRnSet" data-v="${nose[0]}">R${CNT.fmt(nose[0])} в расчёт</button>`}</div>
+  </div>`;
+}
+
+/* ---------- симулятор: черновые проходы циклов + чистовой, пуск/пауза/шаг/скорость ---------- */
+function cntSimMoves(r, pg) {
+  const c = ui.cnt, path = r.path; if (!path.length) return [];
+  const ext = c.kind !== 'int', sg = ext ? 1 : -1, cs = c.cs, cyc = c.cyc;
+  const dz = cs.dz == null ? 1 : +cs.dz, e = Math.max(0.05, +cs.e || 0.2);
+  const fin = []; path.forEach((el, k) => CNT.sample(el, 0.05).forEach((p, j) => { if (j || !fin.length) fin.push({ u: p.u, v: p.v, k }); }));
+  const us = fin.map(p => p.u), uMin = Math.min(...us), uMax = Math.max(...us);
+  const maxV = Math.max(...fin.map(p => sg * p.v));
+  const stock = sg * ((+cs.x0 || Math.max(...c.pts.map(p => +p.x || 0))) / 2);   // в «штрихованных» координатах v' = sg·v
+  const S = { u: uMin - dz, v: sg * (cyc === 'none' ? Math.max(stock, maxV) + 1 : stock) };
+  const moves = []; let cur = S;
+  const mv = (b, rapid, li, pass, np, kind) => { if (Math.hypot(b.u - cur.u, b.v - cur.v) > 1e-9) moves.push({ a: cur, b, rapid, li, pass, np, kind }); cur = b; };
+  const P = (u, vp) => ({ u, v: sg * vp });                                   // из v' обратно в v
+  const lineOf = k => { const i = pg.map.indexOf(k); return i < 0 ? pg.cycLi : i; };
+  // контур с припуском (для черновых проходов)
+  const au = (+cs.u || 0) / 2, aw = +cs.w || 0;
+  const Q = fin.map(p => ({ u: p.u - aw, vp: sg * p.v + au }));
+  // огибающая контура по Z: самая высокая (v') точка в сечении u
+  const env = u => {
+    let best = -Infinity;
+    for (let j = 1; j < Q.length; j++) {
+      const a = Q[j - 1], b = Q[j], lo = Math.min(a.u, b.u), hi = Math.max(a.u, b.u);
+      if (u < lo - 1e-9 || u > hi + 1e-9) continue;
+      if (hi - lo < 1e-9) best = Math.max(best, a.vp, b.vp);
+      else best = Math.max(best, a.vp + (b.vp - a.vp) * (u - a.u) / (b.u - a.u));
+    }
+    return best;
+  };
+  const qu = Q.map(p => p.u), qMin = Math.min(...qu), qMax = Math.max(...qu);
+  if (cyc === 'G71') {
+    const d = Math.max(0.05, +cs.d || 0.2), vMin = Math.min(...Q.map(p => p.vp)), N = 400, h = (qMax - qMin) / N || 0.01;
+    const levels = []; for (let L = stock - d; L > vMin + 1e-6 && levels.length < 200; L -= d) levels.push(L);
+    const np = levels.length + 1;
+    levels.forEach((L, li) => {
+      // участки по Z, где контур ниже уровня — там есть что снимать
+      let inn = false, u1 = 0;
+      const segs = [];
+      for (let j = 0; j <= N; j++) {
+        const u = qMin + j * h, under = env(u) < L - 1e-9;
+        if (under && !inn) { inn = true; u1 = u; }
+        if ((!under || j === N) && inn) { inn = false; segs.push([u1, under ? u : u - h]); }
+      }
+      segs.forEach(([a, b]) => {
+        const start = a <= qMin + h ? S.u : a;
+        mv(P(cur.u, Math.max(L + e, sg * cur.v)), true, pg.cycLi, li + 1, np, 'rough');
+        mv(P(start, L + e), true, pg.cycLi, li + 1, np, 'rough');
+        mv(P(start, L), false, pg.cycLi, li + 1, np, 'rough');
+        mv(P(b, L), false, pg.cycLi, li + 1, np, 'rough');
+        mv(P(b - e, L + e), false, pg.cycLi, li + 1, np, 'rough');
+      });
+    });
+    mv(P(cur.u, stock + e), true, pg.cycLi, np, np, 'semi'); mv(P(Q[0].u, stock + e), true, pg.cycLi, np, np, 'semi');
+    Q.forEach(p => mv(P(p.u, p.vp), false, pg.cycLi, np, np, 'semi'));
+    mv(P(cur.u, stock + e), true, pg.cycLi, np, np, 'semi'); mv(S, true, pg.cycLi, np, np, 'semi');
+  } else if (cyc === 'G72') {
+    const d = Math.max(0.05, +cs.d || 1), levels = [];
+    for (let U = S.u + d; U < qMax - 1e-6 && levels.length < 300; U += d) { const ev = env(U); if (ev < stock - 1e-6) levels.push([U, ev === -Infinity ? stock : ev]); }
+    const np = levels.length + 1;
+    levels.forEach(([U, ev], li) => {
+      mv(P(cur.u, stock + e), true, pg.cycLi, li + 1, np, 'rough');
+      mv(P(U, stock + e), true, pg.cycLi, li + 1, np, 'rough');
+      mv(P(U, ev), false, pg.cycLi, li + 1, np, 'rough');
+      mv(P(U - e, ev + e), false, pg.cycLi, li + 1, np, 'rough');
+    });
+    mv(P(cur.u, stock + e), true, pg.cycLi, np, np, 'semi');
+    mv(P(Q[0].u, Q[0].vp + e), true, pg.cycLi, np, np, 'semi');
+    Q.forEach(p => mv(P(p.u, p.vp), false, pg.cycLi, np, np, 'semi'));
+    mv(P(cur.u - e, sg * cur.v + e), true, pg.cycLi, np, np, 'semi'); mv(S, true, pg.cycLi, np, np, 'semi');
+  } else if (cyc === 'G73') {
+    const n = Math.max(1, Math.round(+cs.n || 1)), di = +cs.i || 0, dk = +cs.k || 0;
+    for (let j = 0; j < n; j++) {
+      const f = n > 1 ? (n - 1 - j) / (n - 1) : 0;
+      const sh = Q.map(p => P(p.u - dk * f, p.vp + di * f));
+      mv(P(sh[0].u - e, sg * sh[0].v + e), true, pg.cycLi, j + 1, n, 'rough');
+      sh.forEach(p => mv(p, false, pg.cycLi, j + 1, n, 'rough'));
+      mv(P(cur.u, Math.max(stock, maxV) + e), true, pg.cycLi, j + 1, n, 'rough');
+      mv(S, true, pg.cycLi, j + 1, n, 'rough');
+    }
+  }
+  // чистовой проход: G70 после цикла или просто контур
+  if (cyc === 'none' || cs.g70 !== false) {
+    const appr = { u: fin[0].u - (cyc === 'none' ? dz : 0), v: fin[0].v };
+    mv(cyc === 'none' ? appr : P(S.u, sg * fin[0].v), true, cyc === 'none' ? pg.approachLi : pg.g70Li, 0, 0, 'fin');
+    fin.forEach(p => mv({ u: p.u, v: p.v }, false, cyc === 'none' ? lineOf(p.k) : (pg.g70Li >= 0 ? lineOf(p.k) : pg.cycLi), 0, 0, 'fin'));
+    mv(P(cur.u, Math.max(stock, maxV) + 1), true, -1, 0, 0, 'fin');
+  }
+  return moves;
+}
+
+const SIM = { moves: [], i: 0, t: 0, play: false, sbk: false, speed: 50, raf: null, last: 0 };
+const simFactor = () => Math.pow(2, (SIM.speed - 50) / 17);
+function simReset(keepUi) {
+  cancelAnimationFrame(SIM.raf); SIM.raf = null;
+  const r = cntR(); SIM.moves = cntSimMoves(r, cntProg(r)); SIM.i = 0; SIM.t = 0; SIM.play = false; SIM.tip = r.tip || CNT.P(0, 0);
+  if (!keepUi) simDraw();
+}
+function simDraw() {
+  const g = document.getElementById('cnt-tool'); if (!g) return;
+  const M = SIM.moves; if (!M.length || (SIM.i === 0 && SIM.t === 0 && !SIM.play)) { g.innerHTML = ''; simBar(); return; }
+  let cut = '', rap = '';
+  const pt = p => cX(p.u).toFixed(1) + ' ' + cY(p.v).toFixed(1);
+  for (let j = 0; j < SIM.i && j < M.length; j++) { const m = M[j], s = 'M' + pt(m.a) + 'L' + pt(m.b); if (m.rapid) rap += s; else cut += s; }
+  let pos = M[Math.min(SIM.i, M.length - 1)].a;
+  if (SIM.i < M.length) {
+    const m = M[SIM.i]; pos = { u: m.a.u + (m.b.u - m.a.u) * SIM.t, v: m.a.v + (m.b.v - m.a.v) * SIM.t };
+    const s = 'M' + pt(m.a) + 'L' + pt(pos); if (m.rapid) rap += s; else cut += s;
+  } else pos = M[M.length - 1].b;
+  const rn = +ui.cnt.rn || 0, tip = SIM.tip;
+  g.innerHTML = `<path d="${rap}" class="sim-rap"/><path d="${cut}" class="sim-cut"/>` +
+    (rn > 0 ? `<circle cx="${cX(pos.u - tip.u).toFixed(1)}" cy="${cY(pos.v - tip.v).toFixed(1)}" r="${(rn * ui.cntView.s).toFixed(1)}" class="cn-nose"/>` : '') +
+    `<circle cx="${cX(pos.u).toFixed(1)}" cy="${cY(pos.v).toFixed(1)}" r="4" class="cn-tool"/>`;
+  SIM.pos = pos; simBar();
+}
+function simBar() {
+  const M = SIM.moves, box = document.getElementById('cnt-hov'), btn = document.getElementById('sim-play');
+  if (btn) btn.textContent = SIM.play ? '⏸ Пауза' : SIM.i >= M.length && M.length ? '⟳ Ещё раз' : '▶ Пуск';
+  const sbk = document.getElementById('sim-sbk'); if (sbk) sbk.classList.toggle('on', SIM.sbk);
+  const active = M.length && (SIM.play || SIM.i > 0 || SIM.t > 0);
+  document.querySelectorAll('#cnt-code .cn-cl.run').forEach(el => el.classList.remove('run'));
+  if (!box) return;
+  if (!active) { box.innerHTML = CNT_HOV_HINT; return; }
+  const m = M[Math.min(SIM.i, M.length - 1)], p = SIM.pos || m.a, c = ui.cnt;
+  const done = SIM.i >= M.length;
+  const stage = done ? 'ГОТОВО' : m.kind === 'fin' ? 'ЧИСТОВОЙ' : m.kind === 'semi' ? `ПОЛУЧИСТОВОЙ ${m.pass}/${m.np}` : `ПРОХОД ${m.pass}/${m.np}`;
+  box.innerHTML = `<b>X${CNT.fmt(c.sx * 2 * p.v)}</b> <b>Z${CNT.fmt(c.sz * p.u)}</b><span class="muted"> · ${stage}${done ? '' : ' · ' + (m.rapid ? 'G00 ХОЛОСТОЙ' : 'G01 РЕЗАНИЕ')}</span>`;
+  if (!done && m.li >= 0) { const el = document.querySelector(`#cnt-code .cn-cl[data-li="${m.li}"]`); if (el) { el.classList.add('run'); const box = el.parentElement; if (SIM.play && box && (el.offsetTop < box.scrollTop || el.offsetTop > box.scrollTop + box.clientHeight - 24)) box.scrollTop = el.offsetTop - box.clientHeight / 2; } }
+}
+function simLoop(now) {
+  if (!SIM.play) return;
+  const dt = Math.min(0.05, (now - (SIM.last || now)) / 1000); SIM.last = now;
+  let budget = dt * 6 * simFactor();                     // мм (по радиусу) за кадр; холостые в 5 раз быстрее
+  while (budget > 0 && SIM.i < SIM.moves.length) {
+    const m = SIM.moves[SIM.i], L = Math.hypot(m.b.u - m.a.u, m.b.v - m.a.v) || 1e-9, k = m.rapid ? 5 : 1;
+    const need = (1 - SIM.t) * L / k;
+    if (budget >= need) {
+      budget -= need; SIM.i++; SIM.t = 0;
+      if (SIM.sbk) { SIM.play = false; break; }
+    } else { SIM.t += budget * k / L; budget = 0; }
+  }
+  if (SIM.i >= SIM.moves.length) SIM.play = false;
+  simDraw();
+  if (SIM.play) SIM.raf = requestAnimationFrame(simLoop);
+}
+Object.assign(Actions, {
+  simPlay() {
+    if (!SIM.moves.length || SIM.i >= SIM.moves.length) simReset(true);
+    if (!SIM.moves.length) return;
+    SIM.play = !SIM.play; SIM.last = 0;
+    if (SIM.play) SIM.raf = requestAnimationFrame(simLoop); else { cancelAnimationFrame(SIM.raf); simDraw(); }
+  },
+  simStep() {
+    if (!SIM.moves.length || SIM.i >= SIM.moves.length) simReset(true);
+    if (!SIM.moves.length) return;
+    SIM.play = false; cancelAnimationFrame(SIM.raf);
+    SIM.i = Math.min(SIM.moves.length, SIM.i + 1); SIM.t = 0; simDraw();
+  },
+  simSbk() { SIM.sbk = !SIM.sbk; simBar(); },
+  simRestart() { simReset(); }
+});
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'sim-speed') { SIM.speed = +e.target.value; try { localStorage.setItem('sc_simspd', SIM.speed); } catch (er) {} }
+});
+try { SIM.speed = +localStorage.getItem('sc_simspd') || 50; } catch (e) {}
 
 /* ---------- координата под курсором (мышь) или под пальцем (тап по пустому месту) ---------- */
 const CNT_HOV_HINT = '<span class="muted">Наведите курсор на чертёж — здесь будет координата</span>';
 function cntHover(q, world) {
   const box = document.getElementById('cnt-hov'), cross = document.getElementById('cnt-cross');
   if (!box) return;
+  if (SIM.play || (SIM.moves.length && SIM.i < SIM.moves.length && (SIM.i > 0 || SIM.t > 0))) return;   // идёт симуляция — в строке её статус
   if (!q) { box.innerHTML = CNT_HOV_HINT; if (cross) cross.innerHTML = ''; return; }
   const c = ui.cnt, V = ui.cntView, wp = world(q);
   // прилипание к ближайшей точке контура (заданной, касания или траектории с поправкой) в пределах ~10 px
@@ -2514,7 +2862,7 @@ function cntAttach() {
       const s = Math.min(400, Math.max(2, g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.d0));
       const mq = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       ui.cntView.s = s; ui.cntView.ou = g.mid.u - (mq.x - CNT_VW / 2) / s; ui.cntView.ov = g.mid.v + (mq.y - CNT_VH / 2) / s;
-      w.innerHTML = cntSvg(cntR()); return;
+      w.innerHTML = cntSvg(cntR()); simDraw(); return;
     }
     const dx = q.x - g.q0.x, dy = q.y - g.q0.y;
     if (!g.moved && Math.hypot(dx, dy) < 4) return;
@@ -2527,7 +2875,7 @@ function cntAttach() {
     } else if (g.mode === 'pan') {
       g.moved = true;
       ui.cntView.ou = g.ou - dx / ui.cntView.s; ui.cntView.ov = g.ov + dy / ui.cntView.s;
-      w.innerHTML = cntSvg(cntR());
+      w.innerHTML = cntSvg(cntR()); simDraw();
     }
   });
   const end = e => {
@@ -2549,7 +2897,7 @@ function cntAttach() {
     e.preventDefault();
     const q = pos(e), m = world(q), s = Math.min(400, Math.max(2, ui.cntView.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
     ui.cntView.s = s; ui.cntView.ou = m.u - (q.x - CNT_VW / 2) / s; ui.cntView.ov = m.v + (q.y - CNT_VH / 2) / s;
-    w.innerHTML = cntSvg(cntR());
+    w.innerHTML = cntSvg(cntR()); simDraw();
   }, { passive: false });
 }
 
@@ -2561,11 +2909,12 @@ document.addEventListener('focusin', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target, id = t.id || '';
+  if (/^pg-/.test(id) && ui.tab === 'threads' && ui.calc === 'cnt') { ui.cnt.pg[id.slice(3)] = t.value; cntUpdate(true); return; }
   if (!/^c[ps]-/.test(id) || ui.tab !== 'threads' || ui.calc !== 'cnt') return;
   const c = ui.cnt, p = c.pts[c.sel], v = num(t.value), empty = t.value.trim() === '' || t.value.trim() === '-';
   if (empty) return;
   if (id === 'cp-x' && p) p.x = v;
-  else if (id === 'cp-z' && p) p.z = v;
+  else if (id === 'cp-z' && p) { const prev = c.pts[c.sel - 1]; p.z = c.zm === 'len' && prev ? (+prev.z || 0) + v : v; }
   else if (id === 'cp-ar' && p) p.seg = Object.assign({ t: 'arc', cvx: true }, p.seg, { r: v });
   else if (id === 'cp-cv' && p) p.cor = Object.assign({}, p.cor, { v });
   else if (id === 'cp-ca' && p) p.cor = Object.assign({}, p.cor, { a: v });
@@ -2585,12 +2934,17 @@ Object.assign(Actions, {
   cntSz(d) { ui.cnt.sz = +d.v; cntSave(); rerender(); },
   cntFmt(d) { ui.cnt.fmt = d.v; cntSave(); rerender(); },
   cntCyc(d) { cntPush(); const c = ui.cnt; c.cyc = d.v; if (d.v === 'G72' && (+c.cs.d || 0) < 0.3) c.cs.d = 1; if (d.v === 'G71' && (+c.cs.d || 0) > 0.5) c.cs.d = 0.2;
-    if (!(+c.cs.x0)) c.cs.x0 = Math.max(...c.pts.map(p => +p.x || 0)); cntSave(); rerender(); },
+    if (!(+c.cs.x0)) c.cs.x0 = Math.max(...c.pts.map(p => +p.x || 0));
+    if (d.v === 'G73') {                                     // съём по X — от заготовки до самого глубокого места контура
+      const vs = c.pts.map(p => (+p.x || 0) / 2), dep = c.kind === 'int' ? Math.max(...vs) - (+c.cs.x0 || 0) / 2 : (+c.cs.x0 || 0) / 2 - Math.min(...vs.filter(v => v > 0.05).concat([(+c.cs.x0 || 0) / 2]));
+      c.cs.i = Math.max(0.1, Math.round(Math.max(0, dep) * 10) / 10); c.cs.n = Math.max(1, Math.ceil(c.cs.i / 0.5)); c.cs.k = c.cs.k || 0;
+    }
+    cntSave(); rerender(); },
   cntG70(d) { ui.cnt.cs.g70 = d.v === '1'; cntSave(); rerender(); },
   cntSnap(d) { ui.cnt.snap = +d.v; cntSave(); rerender(); },
   cntInv() { ui.cnt.inv = !ui.cnt.inv; cntSave(); rerender(); },
   cntFit() { cntFit(); rerender(); },
-  cntUndo() { const s = ui.cntHist.pop(); if (s) { ui.cnt = JSON.parse(s); cntSave(); rerender(); } },
+  cntUndo() { const s = ui.cntHist.pop(); if (s) { ui.cnt = cntNorm(JSON.parse(s)); cntSave(); rerender(); } },
   cntSeg(d) { cntPush(); const p = ui.cnt.pts[ui.cnt.sel]; if (!p) return;
     if (d.v === 'arc') { const a = ui.cnt.pts[ui.cnt.sel - 1]; const ch = Math.hypot((+p.z || 0) - (+a.z || 0), ((+p.x || 0) - (+a.x || 0)) / 2); p.seg = { t: 'arc', r: +(p.seg && p.seg.r) || Math.max(0.1, Math.ceil(ch * 10) / 10), cvx: true }; }
     else p.seg = { t: 'line' };
@@ -2607,10 +2961,37 @@ Object.assign(Actions, {
     c.pts.splice(i + 1, 0, np); c.sel = i + 1; cntSave(); rerender();
   },
   cntDel() { const c = ui.cnt; if (c.pts.length <= 2) return; cntPush(); c.pts.splice(c.sel, 1); c.sel = Math.min(c.sel, c.pts.length - 1); cntSave(); rerender(); },
-  cntHl(d) { const k = d.k === '-1' || d.k === 'undefined' ? null : +d.k; ui.cntHl = ui.cntHl === k ? null : k; cntUpdate(); },
-  cntCopy() { copyText(cntR().lines.join('\n'), document.getElementById('cnt-copy')); },
+  cntHl(d) { const k = d.k === '-1' || d.k === 'undefined' ? null : +d.k; ui.cntHl = ui.cntHl === k ? null : k; cntUpdate(true); },
+  cntCopy() { copyText(cntProg(cntR()).lines.join('\n'), document.getElementById('cnt-copy')); },
+  cntSel(d) { ui.cnt.sel = +d.i; cntSave(); rerender(); },
+  cntZm(d) { ui.cnt.zm = d.v === 'len' ? 'len' : 'abs'; cntSave(); rerender(); },
+  cntMove(d) {
+    const c = ui.cnt, i = c.sel, j = i + (+d.d); if (j < 0 || j >= c.pts.length) return;
+    cntPush(); [c.pts[i], c.pts[j]] = [c.pts[j], c.pts[i]]; c.sel = j; cntSave(); rerender();
+  },
+  cntDup() {
+    const c = ui.cnt, i = c.sel, p = c.pts[i]; if (!p) return;
+    cntPush(); const q = JSON.parse(JSON.stringify(p)); q.z = cntSnapV((+p.z || 0) + 1);
+    c.pts.splice(i + 1, 0, q); c.sel = i + 1; cntSave(); rerender();
+  },
+  cntAddEnd() { const c = ui.cnt; c.sel = c.pts.length - 1; Actions.cntAdd(); },
+  cntOut(d) { ui.cnt.pg.out = d.v === 'full' ? 'full' : 'cnt'; cntSave(); rerender(); },
+  cntSm(d) { ui.cnt.pg.sm = d.v === 'G96' ? 'G96' : 'G97'; if (d.v === 'G96' && +ui.cnt.pg.s > 600) ui.cnt.pg.s = 120; if (d.v === 'G97' && +ui.cnt.pg.s < 300) ui.cnt.pg.s = 2000; cntSave(); rerender(); },
+  cntM(d) { ui.cnt.pg.m = d.v === 'M04' ? 'M04' : 'M03'; cntSave(); rerender(); },
+  cntCool(d) { ui.cnt.pg.cool = d.v === '1'; cntSave(); rerender(); },
+  cntEnd(d) { ui.cnt.pg.end = ['M30', 'M99', 'none'].includes(d.v) ? d.v : 'M30'; cntSave(); rerender(); },
+  cntCycSet(d) { Actions.cntCyc({ v: d.v }); },
+  cntRnSet(d) { cntPush(); ui.cnt.rn = +d.v; cntSave(); rerender(); },
   cntFile() {
-    const r = cntR();
+    const r = cntR(), pg = cntProg(r);
+    if (pg.full && pg.lines.length && !r.errs.length) {
+      const f = ui.cnt.file || {};
+      modal('Файл для станка', [{ k: 'ext', label: `Имя файла (программа O${cntPgNum(ui.cnt.pg.num)} целиком)`, type: 'select', options: NC_EXT, value: NC_EXT[f.ext || 0] }], o => {
+        const ext = Math.max(0, NC_EXT.indexOf(o.ext)); ui.cnt.file = Object.assign({}, f, { ext }); cntSave();
+        setTimeout(() => ncSend('O' + cntPgNum(ui.cnt.pg.num) + ['', '.NC', '.TXT'][ext], pg.lines.join('\r\n') + '\r\n'), 0);
+      }, null, null, 'Отправить');
+      return;
+    }
     if (!r.lines.length || r.errs.length) { choice('Сначала исправьте контур', r.errs.map(esc).join('<br>') || 'Программа пустая', [['Понятно', 'secondary']]); return; }
     const f = ui.cnt.file || {};
     modal('Файл для станка', [
@@ -2628,12 +3009,13 @@ Object.assign(Actions, {
       setTimeout(() => ncSend(name, text), 0);
     }, null, null, 'Отправить');
   },
-  cntNew() { choice('Новый контур', 'Текущий контур будет заменён простым примером. Отменить можно кнопкой «↶ Отмена».', [['Начать заново', 'orange', () => { cntPush(); ui.cnt = CNT_DEF(); ui.cntView = null; cntSave(); rerender(); }], ['Не надо', 'secondary']]); },
+  cntNew() { choice('Новый контур', 'Текущий контур будет заменён простым примером. Отменить можно кнопкой «↶ Отмена».', [['Начать заново', 'orange', () => { cntPush(); ui.cnt = cntNorm(Object.assign(CNT_DEF(), { pg: ui.cnt.pg })); ui.cntView = null; cntSave(); rerender(); }], ['Не надо', 'secondary']]); },
   cntEx() {
     choice('Примеры', 'Первые два — твои программы O5114 и O5207: расчёт совпадает с ними строка в строку. Поправка в них выключена (R0), как в эталоне.',
-      Object.entries(CNT_EX).map(([k, x]) => [x.name, 'secondary', () => { cntPush(); ui.cnt = Object.assign(CNT_DEF(), x.p(), { sel: 1, snap: ui.cnt.snap }); ui.cntView = null; ui.cntHl = null; cntSave(); rerender(); }]).concat([['Закрыть', '']]));
+      Object.entries(CNT_EX).map(([k, x]) => [x.name, 'secondary', () => { cntPush(); ui.cnt = cntNorm(Object.assign(CNT_DEF(), x.p(), { sel: 1, snap: ui.cnt.snap, pg: ui.cnt.pg })); ui.cntView = null; ui.cntHl = null; cntSave(); rerender(); }]).concat([['Закрыть', '']]));
   },
-  cntSim() {
+  cntSim() { Actions.simPlay(); },
+  cntSimOld() {
     const r = cntR(); if (!r.path.length) return;
     cancelAnimationFrame(cntAnim);
     const tip = r.tip || CNT.P(0, 0), rn = +ui.cnt.rn || 0;
