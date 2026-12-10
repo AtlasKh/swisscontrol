@@ -56,6 +56,11 @@ body { background: linear-gradient(180deg, #F4F7F9 0%, #EAEFF4 100%); color: #3A
 .notify-box.ok { background: #EAF6EE; border-color: #BFE3CB; color: #1E5A33; }
 .notify-box.warn { background: #FDF1E7; border-color: #F2CDAE; color: #7A4A20; }
 .cn-card { padding: 10px; }
+.cn-hov { margin-top: 6px; padding: 7px 10px; border-radius: 10px; background: #13202F; color: #FFD166; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; min-height: 20px; }
+.cn-hov .muted { color: #8FA3B8; font-family: inherit; font-size: 12px; }
+.cn-cross { stroke: #FFD166; stroke-width: .8; stroke-dasharray: 4 3; opacity: .75; pointer-events: none; }
+.cn-snap { fill: none; stroke: #FFD166; stroke-width: 2; pointer-events: none; }
+
 .cn-top .seg { margin-bottom: 8px; } .cn-top .input-group { margin-bottom: 6px; }
 .cn-wrap { border-radius: 14px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: #13202F; }
 .cn-svg { display: block; width: 100%; height: auto; }
@@ -728,8 +733,8 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.24';
-const APP_DATE = '22.11.2026';
+const APP_VERSION = '1.25';
+const APP_DATE = '10.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
 
@@ -2319,7 +2324,9 @@ const cntPathD = (els, flip) => {
   });
   return d;
 };
+let cntLastR = null;
 function cntSvg(r) {
+  cntLastR = r;
   if (!ui.cntView) cntFit();
   const c = ui.cnt, V = ui.cntView, b = r.build;
   // сетка: шаг так, чтобы клетки были не мельче ~14 px
@@ -2356,7 +2363,7 @@ function cntSvg(r) {
     <line x1="${z0}" y1="0" x2="${z0}" y2="${CNT_VH}" class="cn-z0"/>
     <text x="${(+z0 + 3).toFixed(1)}" y="12" class="cn-ax">Z0</text>
     <text x="${CNT_VW - 26}" y="${(+axisY - 4).toFixed(1)}" class="cn-ax">${zdir}→</text>
-    ${part}${cont}${prog}${hl}${tps}${handles}<g id="cnt-tool"></g>${selLbl}
+    ${part}${cont}${prog}${hl}${tps}<g id="cnt-cross"></g>${handles}<g id="cnt-tool"></g>${selLbl}
   </svg>`;
 }
 
@@ -2409,12 +2416,13 @@ function viewContour() {
     </div>
     <div class="ui-card cn-card">
       <div id="cnt-wrap" class="cn-wrap">${cntSvg(r)}</div>
+      <div id="cnt-hov" class="cn-hov">${CNT_HOV_HINT}</div>
       <div class="cn-tools">
         <button class="mini-btn" data-act="cntUndo" ${ui.cntHist.length ? '' : 'disabled'}>↶ Отмена</button>
         <button class="mini-btn" data-act="cntFit">⤢ Вписать</button>
         <span class="cn-snap">шаг ${[0.01, 0.1, 0.5, 1].map(s => `<span class="chip ${c.snap === s ? 'on' : ''}" data-act="cntSnap" data-v="${s}">${s}</span>`).join('')}</span>
       </div>
-      <div class="muted" style="margin-top:6px">Тяни точку пальцем · двумя пальцами — масштаб, одним по пустому месту — сдвиг · тап по точке — точные размеры.${+c.rn > 0 ? ' <span style="color:#E28743">Пунктир</span> — траектория условной вершины с поправкой.' : ''}</div>
+      <div class="muted" style="margin-top:6px">Тяни точку пальцем · двумя пальцами — масштаб, одним по пустому месту — сдвиг · тап по точке — точные размеры · тап по пустому месту или курсор мыши — координата.${+c.rn > 0 ? ' <span style="color:#E28743">Пунктир</span> — траектория условной вершины с поправкой.' : ''}</div>
     </div>
     ${cntPointCard()}
     <div class="ui-card">
@@ -2454,6 +2462,32 @@ function cntUpdate() {
 }
 const cntSnapV = v => { const s = ui.cnt.snap || 0.1; return Math.round(Math.round(v / s) * s * 1000) / 1000; };
 
+/* ---------- координата под курсором (мышь) или под пальцем (тап по пустому месту) ---------- */
+const CNT_HOV_HINT = '<span class="muted">Наведите курсор на чертёж — здесь будет координата</span>';
+function cntHover(q, world) {
+  const box = document.getElementById('cnt-hov'), cross = document.getElementById('cnt-cross');
+  if (!box) return;
+  if (!q) { box.innerHTML = CNT_HOV_HINT; if (cross) cross.innerHTML = ''; return; }
+  const c = ui.cnt, V = ui.cntView, wp = world(q);
+  // прилипание к ближайшей точке контура (заданной, касания или траектории с поправкой) в пределах ~10 px
+  const cands = c.pts.map((p, i) => ({ u: +p.z || 0, v: (+p.x || 0) / 2, lbl: 'точка ' + (i + 1) }));
+  const r = cntLastR;
+  if (r && r.build) r.build.chain.forEach(e => [e.a, e.b].forEach(p => cands.push({ u: p.u, v: p.v, lbl: 'точка касания' })));
+  if (r && +c.rn > 0) (r.path || []).forEach(e => [e.a, e.b].forEach(p => cands.push({ u: p.u, v: p.v, lbl: 'траектория (с поправкой)' })));
+  let best = null, bd = 10;
+  cands.forEach(p => { const d = Math.hypot(cX(p.u) - q.x, cY(p.v) - q.y); if (d < bd) { bd = d; best = p; } });
+  const pt = best || { u: wp.u, v: wp.v };
+  const dec = best ? 3 : V.s >= 60 ? 3 : V.s >= 8 ? 2 : 1;
+  const f = v => { let t = (Math.abs(v) < 0.5 * Math.pow(10, -dec) ? 0 : v).toFixed(dec); if (best) t = CNT.fmt(+t); return t; };
+  const X = c.sx * 2 * pt.v, Z = c.sz * pt.u;
+  box.innerHTML = `<b>X${f(X)}</b> <b>Z${f(Z)}</b><span class="muted"> · Ø${f(2 * pt.v)} · ${best ? esc(best.lbl) : 'курсор'}</span>`;
+  if (cross) {
+    const x = cX(pt.u).toFixed(1), y = cY(pt.v).toFixed(1);
+    cross.innerHTML = `<line x1="${x}" y1="0" x2="${x}" y2="${CNT_VH}" class="cn-cross"/><line x1="0" y1="${y}" x2="${CNT_VW}" y2="${y}" class="cn-cross"/>` +
+      (best ? `<circle cx="${x}" cy="${y}" r="5" class="cn-snap"/>` : '');
+  }
+}
+
 function cntAttach() {
   const w = document.getElementById('cnt-wrap');
   if (!w || w._on) return; w._on = 1;
@@ -2473,7 +2507,7 @@ function cntAttach() {
     e.preventDefault();
   });
   w.addEventListener('pointermove', e => {
-    if (!ptrs.has(e.pointerId) || !g) return;
+    if (!ptrs.has(e.pointerId) || !g) { if (e.pointerType === 'mouse' && !e.buttons) cntHover(pos(e), world); return; }
     const q = pos(e); ptrs.set(e.pointerId, q);
     if (g.mode === 'pinch' && ptrs.size >= 2) {
       const [a, b] = [...ptrs.values()];
@@ -2489,7 +2523,7 @@ function cntAttach() {
       g.moved = true;
       const wp = world(q), p = ui.cnt.pts[g.i];
       p.z = cntSnapV(wp.u); p.x = cntSnapV(wp.v * 2);
-      cntUpdate();
+      cntUpdate(); cntHover({ x: cX(p.z), y: cY(p.x / 2) }, world);
     } else if (g.mode === 'pan') {
       g.moved = true;
       ui.cntView.ou = g.ou - dx / ui.cntView.s; ui.cntView.ov = g.ov + dy / ui.cntView.s;
@@ -2502,12 +2536,14 @@ function cntAttach() {
     if (!g) return;
     if (g.mode === 'pinch') { if (!ptrs.size) g = null; return; }
     const gg = g; g = null;
+    if (gg.mode === 'pan' && !gg.moved) cntHover(gg.q0, world);
     if (gg.mode === 'pt') {
       if (!gg.moved) { ui.cnt.sel = gg.i; cntSave(); }
       rerender();                                   // обновить карточку точки
     }
   };
   w.addEventListener('pointerup', end);
+  w.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !g) cntHover(null); });
   w.addEventListener('pointercancel', end);
   w.addEventListener('wheel', e => {
     e.preventDefault();
