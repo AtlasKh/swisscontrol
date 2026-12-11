@@ -56,6 +56,27 @@ body { background: linear-gradient(180deg, #F4F7F9 0%, #EAEFF4 100%); color: #3A
 .notify-box.ok { background: #EAF6EE; border-color: #BFE3CB; color: #1E5A33; }
 .notify-box.warn { background: #FDF1E7; border-color: #F2CDAE; color: #7A4A20; }
 .cn-card { padding: 10px; }
+body.cn-wide-on #app { max-width: none; padding: 12px 20px calc(84px + env(safe-area-inset-bottom)); }
+.cn-topf { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 1000px) {
+  body.cn-wide-on .cn-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr); gap: 16px; align-items: start; }
+  body.cn-wide-on .cn-a { grid-row: 1 / span 2; position: sticky; top: 8px; }
+  body.cn-wide-on .cn-b, body.cn-wide-on .cn-c { min-width: 0; }
+  body.cn-wide-on .cn-top { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px 12px; align-items: end; padding: 10px 12px; }
+  body.cn-wide-on .cn-top > .seg, body.cn-wide-on .cn-top > .two-col { margin-bottom: 0; }
+  body.cn-wide-on .cn-top .input-group { margin-bottom: 0; }
+  body.cn-wide-on .cn-top > .cn-topf { justify-content: space-between; align-self: center; }
+  body.cn-wide-on .cn-a .ui-card { margin-bottom: 10px; }
+  body.cn-wide-on .cn-code { max-height: 46vh; }
+  body.cn-wide-on .cn-wrap { cursor: crosshair; }
+  body.cn-wide-on .cn-pt, body.cn-wide-on .cn-hit { cursor: grab; }
+}
+@media (min-width: 1400px) {
+  body.cn-wide-on .cn-grid { grid-template-columns: minmax(0, 1.5fr) minmax(330px, .85fr) minmax(340px, .85fr); }
+  body.cn-wide-on .cn-a { grid-row: auto; }
+  body.cn-wide-on .cn-b, body.cn-wide-on .cn-c { position: sticky; top: 8px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 2px; }
+}
+
 .cn-live { display: flex; justify-content: space-between; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; color: #3FB6A8; letter-spacing: .5px; margin: 0 2px 6px; }
 .cn-simb { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 .cn-simb .mini-btn { border: 1.5px solid #3FB6A8; color: #23756B; background: #fff; } .cn-simb .mini-btn.on { background: #3FB6A8; color: #fff; }
@@ -754,8 +775,8 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.26';
-const APP_DATE = '10.12.2026';
+const APP_VERSION = '1.27';
+const APP_DATE = '11.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
 
@@ -957,7 +978,7 @@ function header(title, sub, back) {
   return `<div class="app-header">
     ${back ? '<button class="back-btn" data-act="back">←</button>' : ''}
     <div style="flex:1;min-width:0"><div class="logo-text">${esc(title)}</div><div class="logo-sub">${esc(sub)}${Sync.enabled && Sync.ready && !Sync.online ? ' · ⚠️ нет связи' : ''}</div></div>
-    <div class="user-badge" data-act="setName">${(ROLES[myRole()] || { ico: '👤' }).ico} ${esc(user || 'Ваше имя')}</div>
+    ${ui.pub ? '<div class="user-badge">💻 без входа</div>' : `<div class="user-badge" data-act="setName">${(ROLES[myRole()] || { ico: '👤' }).ico} ${esc(user || 'Ваше имя')}</div>`}
   </div>`;
 }
 
@@ -1264,7 +1285,8 @@ function barLiveUpdate(t) {
 
 const views = { list: viewList, machine: viewMachine, tools: viewTools, changes: viewChanges, program: viewProgram, drawing: viewDrawing, calendar: viewCalendar, day: viewDay, bar: viewBar };
 function afterRender() {
-  if (ui.tab === 'threads' && ui.calc === 'cnt') { cntAttach(); if (SIM.moves.length) { cancelAnimationFrame(SIM.raf); SIM.moves = []; SIM.i = 0; SIM.t = 0; SIM.play = false; } }
+  document.body.classList.toggle('cn-wide-on', ui.tab === 'threads' && ui.calc === 'cnt' && cntWide());
+  if (ui.tab === 'threads' && ui.calc === 'cnt') { cntAttach(); cntFitHeight(); if (SIM.moves.length) { cancelAnimationFrame(SIM.raf); SIM.moves = []; SIM.i = 0; SIM.t = 0; SIM.play = false; } }
   if (ui.tab === 'schedule' && ui.sched && ui.sched.scrollToday && document.getElementById('roster-wrap')) {
     ui.sched.scrollToday = false; schedScrollToToday();
   }
@@ -2300,7 +2322,17 @@ const CNT = (() => {
 
 
 /* ---------- экран «Контур» ---------- */
-const CNT_VW = 360, CNT_VH = 270;
+let CNT_VW = 360, CNT_VH = 270;
+/* широкий экран (компьютер): редактор на весь экран в несколько колонок */
+const cntWide = () => window.innerWidth >= 1000;
+function cntDims() {
+  let w = 360, h = 270;
+  if (cntWide()) {
+    // высота подбирается после отрисовки по свободному месту на экране (cntFitHeight), до этого — прикидка
+    w = 960; h = ui.cntWH || Math.round(Math.min(800, Math.max(360, w * Math.max(300, window.innerHeight - 470) / (window.innerWidth * 0.55))));
+  }
+  if (w !== CNT_VW || h !== CNT_VH) { CNT_VW = w; CNT_VH = h; ui.cntView = null; }
+}
 const CNT_DEF = () => ({
   pts: [{ x: 0, z: 0 }, { x: 5, z: 0, cor: { t: 'C', v: 0.5 } }, { x: 5, z: 6, cor: { t: 'R', v: 0.5 } }, { x: 9, z: 6, cor: { t: 'C', v: 0.5 } }, { x: 9, z: 14 }, { x: 12, z: 14 }],
   kind: 'ext', sp: 'main', sx: 1, sz: 1, rn: 0.4, f: 0.1, fmt: 'A', inv: false, cyc: 'none',
@@ -2350,7 +2382,7 @@ const cntPathD = (els, flip) => {
 };
 let cntLastR = null;
 function cntSvg(r) {
-  cntLastR = r;
+  cntLastR = r; cntDims();
   if (!ui.cntView) cntFit();
   const c = ui.cnt, V = ui.cntView, b = r.build;
   // сетка: шаг так, чтобы клетки были не мельче ~14 px
@@ -2423,13 +2455,14 @@ function viewContour() {
         ${cntIn('cs-d', c.cyc === 'G71' ? 'Глубина U (на сторону)' : 'Глубина W (по Z)', CNT.fmt(+c.cs.d || 0))}${cntIn('cs-e', 'Отскок R', CNT.fmt(+c.cs.e || 0))}
         ${cntIn('cs-u', 'Припуск по X (на Ø)', CNT.fmt(+c.cs.u || 0))}${cntIn('cs-w', 'Припуск по Z', CNT.fmt(+c.cs.w || 0))}</div>`;
   const full = P.out === 'full';
-  return header('Контур', 'расчёт точек и G-код · Fanuc', true) +
-    `<div class="ui-card cn-top">
+  const wide = cntWide();
+  return header('Контур', 'расчёт точек и G-код · Fanuc', !ui.pub || ui.calc !== 'cnt' || ui.pubMenu) +
+    `<div class="cn-grid"><div class="cn-a"><div class="ui-card cn-top">
       ${seg_('cntKind', c.kind, [['ext', 'Наружный'], ['int', 'Внутренний']])}
       ${seg_('cntSp', c.sp, [['main', 'Главный шп.'], ['sub', 'Контршп.'], ['custom', 'Свои ±']])}
       ${c.sp === 'custom' ? `<div class="two-col">${seg_('cntSx', String(c.sx), [['1', 'X +'], ['-1', 'X −']])}${seg_('cntSz', String(c.sz), [['1', 'Z +'], ['-1', 'Z −']])}</div>` : ''}
       <div class="two-col">${cntIn('cs-rn', 'R пластины, мм', CNT.fmt(+c.rn || 0))}${cntIn('cs-f', 'Подача F', CNT.fmt(+c.f || 0))}</div>
-      <div class="muted">Знаки в коде: <b>${signs}</b>${+c.rn > 0 ? ' · координаты с поправкой на R' + CNT.fmt(+c.rn) : ' · без поправки на радиус'}</div>
+      <div class="cn-topf"><span class="muted">Знаки в коде: <b>${signs}</b>${+c.rn > 0 ? ' · с поправкой на R' + CNT.fmt(+c.rn) : ' · без поправки на радиус'}</span><button class="mini-btn" data-act="cntFull" title="Развернуть редактор на весь экран">⛶ ${cntIsFull() ? 'Свернуть' : 'Весь экран'}</button></div>
     </div>
     <div class="ui-card cn-card">
       <div class="cn-live"><span>● ${cyc ? c.cyc + (c.cs.g70 === false ? '' : ' + G70') : 'ЧИСТОВОЙ ПРОХОД'}</span><span>${c.pts.length - 1} элем.</span></div>
@@ -2447,10 +2480,12 @@ function viewContour() {
         <button class="mini-btn" data-act="cntFit">⤢ Вписать</button>
         <span class="cn-snap">шаг ${[0.01, 0.1, 0.5, 1].map(s => `<span class="chip ${c.snap === s ? 'on' : ''}" data-act="cntSnap" data-v="${s}">${s}</span>`).join('')}</span>
       </div>
-      <div class="muted" style="margin-top:6px">Тяни точку пальцем · двумя пальцами — масштаб, одним по пустому месту — сдвиг · тап по точке — её элемент ниже · курсор мыши или тап по пустому месту — координата.${+c.rn > 0 ? ' <span style="color:#E28743">Пунктир</span> — траектория условной вершины с поправкой.' : ''}</div>
-    </div>
-    ${cntElems()}
-    <div class="ui-card">
+      <div class="muted" style="margin-top:6px">${wide
+        ? 'Мышь: тяни точку · колесо — масштаб · тяни пустое место — сдвиг · клик по точке — её элемент справа. Клавиши: <b>Ctrl+Z</b> отмена · <b>↑/↓</b> элемент · <b>Delete</b> удалить · <b>Пробел</b> симуляция · <b>F</b> вписать.'
+        : 'Тяни точку пальцем · двумя пальцами — масштаб, одним по пустому месту — сдвиг · тап по точке — её элемент ниже · курсор мыши или тап по пустому месту — координата.'}${+c.rn > 0 ? ' <span style="color:#E28743">Пунктир</span> — траектория условной вершины с поправкой.' : ''}</div>
+    </div></div>
+    <div class="cn-b">${cntElems()}</div>
+    <div class="cn-c"><div class="ui-card">
       <div class="cn-ph"><b>Программа · Fanuc</b><span class="muted">${pg.lines.length} строк</span></div>
       ${seg_('cntOut', P.out, [['cnt', 'Только контур'], ['full', 'Вся программа']])}
       ${full ? `<div class="two-col">${cntIn('pg-num', 'Номер программы O…', P.num)}${cntInT('pg-cmt', 'Комментарий', P.cmt, 'kontur vtulki')}
@@ -2471,8 +2506,11 @@ function viewContour() {
       ${cyc ? cycFields + seg_('cntG70', c.cs.g70 === false ? '0' : '1', [['1', 'С чистовым G70'], ['0', 'Без G70']]) : ''}
       <div class="two-col mt"><button class="action-button secondary" data-act="cntEx">📂 Примеры</button><button class="action-button secondary" data-act="cntNew">🗋 Новый контур</button></div>
       <div class="muted mt">Перед первой деталью проверьте программу в графике станка или на воздухе. Если дуги на станке идут не в ту сторону — <a class="link-btn" data-act="cntInv">${c.inv ? 'вернуть G2/G3 как было' : 'поменять G2↔G3'}</a>.</div>
-    </div>`;
+      <div class="muted mt">💻 На компьютере редактор открывается и в обычном браузере, без входа: <b>${esc(CNT_PUB_URL.replace(/^https:\/\//, ''))}</b> <a class="link-btn" id="cnt-link" data-act="cntLink">скопировать ссылку</a></div>
+    </div></div></div>`;
 }
+const CNT_PUB_URL = 'https://atlaskh.github.io/swisscontrol/?open=contour';
+const cntIsFull = () => !!((tg && tg.isFullscreen) || document.fullscreenElement);
 
 /* обновление без полной перерисовки (во время перетаскивания и ввода) */
 function cntUpdate(keepSim) {
@@ -2809,6 +2847,34 @@ document.addEventListener('input', e => {
 });
 try { SIM.speed = +localStorage.getItem('sc_simspd') || 50; } catch (e) {}
 
+/* широкий экран: чертёж занимает всё свободное место по высоте, панель симулятора остаётся на экране */
+function cntFitHeight() {
+  if (!cntWide()) return;
+  const w = document.getElementById('cnt-wrap'), card = w && w.closest('.cn-card'); if (!card) return;
+  const r = w.getBoundingClientRect(), below = card.getBoundingClientRect().bottom - r.bottom;
+  const hpx = Math.max(280, window.innerHeight - (r.top + window.scrollY) - below - 100);
+  const vh = Math.round(Math.min(1100, Math.max(280, 960 * hpx / Math.max(200, r.width))));
+  if (Math.abs(vh - CNT_VH) > 6) { ui.cntWH = vh; w.innerHTML = cntSvg(cntLastR || cntR()); }
+}
+let cntResizeT = null, cntWasWide = null;
+window.addEventListener('resize', () => {
+  clearTimeout(cntResizeT);
+  cntResizeT = setTimeout(() => { if (ui.tab === 'threads' && ui.calc === 'cnt' && document.getElementById('cnt-wrap')) { cntWasWide = cntWide(); ui.cntWH = null; rerender(); } }, 200);
+});
+/* горячие клавиши редактора (компьютер) */
+document.addEventListener('keydown', e => {
+  if (ui.tab !== 'threads' || ui.calc !== 'cnt' || document.querySelector('.modal-bg')) return;
+  const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'я' || k === 'Z')) { if (!typing) { e.preventDefault(); Actions.cntUndo(); } return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  const c = ui.cnt;
+  if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); c.sel = Math.max(0, Math.min(c.pts.length - 1, c.sel + (k === 'ArrowDown' ? 1 : -1))); cntSave(); rerender(); }
+  else if (k === 'Delete' || k === 'Backspace') { if (c.pts.length > 2) { e.preventDefault(); Actions.cntDel(); } }
+  else if (k === ' ') { e.preventDefault(); Actions.simPlay(); }
+  else if (k === 'f' || k === 'F' || k === 'а' || k === 'А') { e.preventDefault(); cntFit(); rerender(); }
+});
+
 /* ---------- координата под курсором (мышь) или под пальцем (тап по пустому месту) ---------- */
 const CNT_HOV_HINT = '<span class="muted">Наведите курсор на чертёж — здесь будет координата</span>';
 function cntHover(q, world) {
@@ -2981,6 +3047,15 @@ Object.assign(Actions, {
   cntCool(d) { ui.cnt.pg.cool = d.v === '1'; cntSave(); rerender(); },
   cntEnd(d) { ui.cnt.pg.end = ['M30', 'M99', 'none'].includes(d.v) ? d.v : 'M30'; cntSave(); rerender(); },
   cntCycSet(d) { Actions.cntCyc({ v: d.v }); },
+  cntFull() {
+    try {
+      if (tg && typeof tg.requestFullscreen === 'function' && (!tg.isVersionAtLeast || tg.isVersionAtLeast('8.0')) && tg.initData) { if (tg.isFullscreen) tg.exitFullscreen(); else tg.requestFullscreen(); }
+      else if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    } catch (e) {}
+    setTimeout(rerender, 400);
+  },
+  cntLink() { copyText(CNT_PUB_URL, document.getElementById('cnt-link')); },
   cntRnSet(d) { cntPush(); ui.cnt.rn = +d.v; cntSave(); rerender(); },
   cntFile() {
     const r = cntR(), pg = cntProg(r);
@@ -3096,10 +3171,17 @@ const TABS = [
   { k: 'tol', ico: '📏', t: 'Допуски' },
   { k: 'threads', ico: '🧮', t: 'Расчёты' }
 ];
-const navHtml = () => ((Sync.enabled && !Sync.ready) || (usersOn() && !myRole())) ? '' : `<nav class="tabbar"><div class="tabbar-in">${TABS.filter(x => can('tab:' + x.k)).map(x =>
+const navHtml = () => ui.pub ? `<nav class="tabbar"><div class="tabbar-in">${TABS.filter(x => x.k === 'threads' || x.k === 'tol').map(x =>
+  `<div class="tab ${ui.tab === x.k ? 'active' : ''}" data-act="tab" data-t="${x.k}"><span class="ico">${x.ico}</span>${x.t}</div>`).join('')}</div></nav>`
+  : ((Sync.enabled && !Sync.ready) || (usersOn() && !myRole())) ? '' : `<nav class="tabbar"><div class="tabbar-in">${TABS.filter(x => can('tab:' + x.k)).map(x =>
   `<div class="tab ${ui.tab === x.k ? 'active' : ''}" data-act="tab" data-t="${x.k}"><span class="ico">${x.ico}</span>${x.t}${x.k === 'schedule' && schedBadge() ? `<b class="tab-badge">${schedBadge()}</b>` : ''}</div>`).join('')}</div></nav>`;
 
 function tabHtml() {
+  if (ui.pub) {                                                      // браузер без Telegram: только расчёты и допуски
+    if (ui.tab !== 'threads' && ui.tab !== 'tol') ui.tab = 'threads';
+    if (ui.tab === 'tol') return viewTol();
+    return !ui.calc ? viewCalcMenu() : ui.calc === 'cnt' ? viewContour() : viewThreads();
+  }
   const lg = gateView(); if (lg) return lg;                          // загрузка данных
   const acc = accessGate(); if (acc) return acc;                     // нет доступа: заявка / ожидание
   const me = usersOn() ? myAccount() : null;
@@ -3175,6 +3257,11 @@ ui.sched = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   try { want = new URLSearchParams(location.search).get('open'); } catch (e) {}
   if (!want && tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) want = tg.initDataUnsafe.start_param;
   if (want === 'schedule') { ui.tab = 'schedule'; ui.sched.scrollToday = true; }
+  if (want === 'contour' || want === 'calc') {
+    ui.tab = 'threads'; ui.calc = want === 'contour' ? 'cnt' : null;
+    // открыто в обычном браузере (не в Telegram): только расчёты, без входа и без данных цеха
+    if (tgId() == null) { ui.pub = true; ui.pubMenu = want === 'calc'; }
+  }
 })();
 const schedNorm = () => { let n = 3; try { n = +localStorage.getItem('sc_norm') || 3; } catch (e) {} return n; };
 const schedCanEdit = () => can('sched') && !(Sync.enabled && Sync.noRoster);
@@ -4651,8 +4738,8 @@ document.addEventListener('change', e => {
 
 /* ===================== СТАРТ ===================== */
 render();
-if (!user) setTimeout(() => Actions.setName(), 300);
-if (Sync.enabled) Sync.boot();
+if (!user && !ui.pub) setTimeout(() => Actions.setName(), 300);
+if (Sync.enabled && !ui.pub) Sync.boot();
 setTimeout(checkUpdate, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 setInterval(checkUpdate, 15 * 60 * 1000);
