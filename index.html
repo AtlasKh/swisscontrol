@@ -264,6 +264,32 @@ table.roster { border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .empty { text-align: center; color: #8FA0AF; font-size: 13px; padding: 14px 0; }
 
 .machine-card { cursor: pointer; }
+.machine-card.m-idle { background: #F1F3F5; border-color: #E1E5EA; }
+.machine-card.m-idle .card-title, .machine-card.m-idle .muted, .machine-card.m-idle .progress-txt { color: #9AA6B2; }
+.machine-card.m-idle .num-badge { background: #B5BEC8; }
+.machine-card.m-idle .bar-fill { background: #C5CDD5; }
+.machine-card.m-run { border-left: 5px solid #2EA043; }
+.machine-card.m-run .num-badge { background: #2EA043; }
+.machine-card.m-run .card-tag { color: #1E7B34; }
+.m-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2EA043; margin-right: 6px; box-shadow: 0 0 0 3px rgba(46,160,67,.18); vertical-align: 1px; }
+.m-dot.off { background: #A3AEB9; box-shadow: 0 0 0 3px rgba(150,160,170,.18); }
+.m-state { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-state.m-run { background: #EAF6EE; border: 1px solid #BFE3CB; } .m-state.m-idle { background: #F1F3F5; border: 1px solid #E1E5EA; }
+.m-who { font-size: 12.5px; font-weight: 600; color: #3C5A73; margin-top: 4px; }
+.machine-card.m-idle .m-who { color: #8D9AA6; }
+.m-shift { padding: 10px 14px; font-size: 13.5px; }
+.m-state .m-sbtn { width: auto; padding: 10px 14px; margin: 0; white-space: nowrap; }
+.tl-bar input { width: 100%; margin-bottom: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid #DCE3EB; font-size: 16px; font-weight: 600; background: #F8FAFC; color: #2B3A4A; outline: none; }
+.tl-bar input:focus { border-color: #4A90E2; background: #fff; }
+.tl-bar .seg-i { font-size: 12px; }
+.machine-card.m-idle .card-tag { color: #8D9AA6; }
+.tl-card { padding: 12px 14px; cursor: pointer; } .tl-card.tl-on { border-left: 4px solid #2EA043; }
+.tl-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.tl-name { font-weight: 800; } .tl-spec { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: #4A5660; margin-top: 2px; }
+.tl-kind { font-size: 11px; font-weight: 700; color: #6B7C8C; background: #EEF2F6; border-radius: 8px; padding: 3px 8px; white-space: nowrap; }
+.tl-where { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 4px; }
+.tl-m { font-size: 12px; font-weight: 700; color: #1E5A33; background: #EAF6EE; border: 1px solid #BFE3CB; border-radius: 8px; padding: 3px 8px; }
+
 .machine-card:active { background: #F8FAFC; }
 .machine-top { display: flex; justify-content: space-between; align-items: flex-start; }
 .num-badge { background: #2B3A4A; color: #fff; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 6px 10px; }
@@ -416,7 +442,7 @@ function seedData() {
 
 /* db.staff = [{id, name}] — сотрудники графика (порядок = порядок в списке)
    db.roster = { 'ГГГГ-ММ-ДД': { idСотрудника: 'd' | 'n' } } — нет записи = выходной */
-function normDb(d) { d = d || {}; d.machines = d.machines || []; d.staff = d.staff || []; d.roster = d.roster || {}; d.att = d.att || {}; d.batches = d.batches || {}; d.users = d.users || {}; d.props = d.props || {}; d.reqs = d.reqs || {}; d.reps = d.reps || {}; return d; }
+function normDb(d) { d = d || {}; d.machines = d.machines || []; d.staff = d.staff || []; d.roster = d.roster || {}; d.att = d.att || {}; d.batches = d.batches || {}; d.users = d.users || {}; d.props = d.props || {}; d.reqs = d.reqs || {}; d.reps = d.reps || {}; d.tools = d.tools || {}; return d; }
 let db = normDb(Store.load() || seedData());
 /* ===================== ОБЛАКО (Supabase) =====================
    Как это работает: весь остальной код по-прежнему меняет объект db и
@@ -424,14 +450,15 @@ let db = normDb(Store.load() || seedData());
    сервере, и отправляет только изменившиеся строки. Каждые 12 секунд
    (и при возврате в приложение) подтягиваются изменения других людей. */
 const Sync = { enabled: CLOUD, ready: false, busy: false, again: false, dirty: false, queued: false,
-  online: true, error: null, snap: { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {} }, loading: {}, t: null, started: false,
+  online: true, error: null, snap: { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {} }, loading: {}, t: null, started: false,
   noRoster: false,     // noRoster = в базе ещё нет таблиц графика (не выполнен setup2.sql)
   noAtt: false,        // noAtt = в базе ещё нет таблицы явки (не выполнен setup3.sql)
   noV4: false,         // noV4 = нет архива партий и пользователей (не выполнен setup4.sql)
   noV5: false,         // noV5 = нет таблицы предложений смен (не выполнен setup5.sql)
   noV7: false,         // noV7 = нет таблиц запросов на смену (не выполнен setup7.sql)
+  noV8: false,         // noV8 = нет таблицы базы инструмента (не выполнен setup8.sql)
   schema: 0 };         // версия базы из app_meta (6 = выполнен setup6.sql)
-const SYNC_KEYS = ['m', 'e', 'c', 's', 'r', 'a', 'b', 'u', 'p', 'q', 'y'];
+const SYNC_KEYS = ['m', 'e', 'c', 's', 'r', 'a', 'b', 'u', 'p', 'q', 'y', 't'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -457,7 +484,9 @@ async function restAll(path) {            // сервер отдаёт макс�
 
 /* db -> строки таблиц */
 function toRows(d) {
-  const rows = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {} };
+  const rows = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {} };
+  if (!Sync.noV8) for (const t of Object.values(d.tools || {}))
+    rows.t[t.id] = { id: t.id, name: t.name, spec: t.spec || null, kind: t.kind || null, note: t.note || null, updated_at: t.updated_at || new Date().toISOString() };
   if (!Sync.noV7 && !Sync.noRoster) {
     for (const q of Object.values(d.reqs || {})) rows.q[q.id] = { id: q.id, day: q.day, shift: q.shift, need: q.need, note: q.note || null, status: q.status, created_by: q.created_by || null, created_tg: q.created_tg || null, created_at: q.created_at };
     for (const y of Object.values(d.reps || {})) if (d.reqs[y.req_id]) rows.y[y.id] = { id: y.id, req_id: y.req_id, staff_id: y.staff_id, answer: y.answer, at: y.at };
@@ -493,7 +522,7 @@ function toRows(d) {
   return rows;
 }
 function serialize(rows) {
-  const s = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {} };
+  const s = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {} };
   for (const k of SYNC_KEYS) for (const id in rows[k]) s[k][id] = JSON.stringify(rows[k][id]);
   return s;
 }
@@ -549,6 +578,10 @@ async function syncPush() {
       if (cy.length) await up('request_replies', cy);
       if (dy.length) await del('request_replies', dy);
       if (dq.length) await del('shift_requests', dq);
+      const T = !Sync.noV8;                                   // таблица базы инструмента есть
+      const ct = T ? changed('t') : [], dt = T ? removed('t') : [];
+      if (ct.length) await up('tools', ct);
+      if (dt.length) await del('tools', dt);
       const de = removed('e'), dm = removed('m'), dc = removed('c');
       const dr = R ? removed('r') : [], ds = R ? removed('s') : [], da = A ? removed('a') : [];
       if (de.length) await del('shift_entries', de);
@@ -584,7 +617,7 @@ function save() {
 
 /* получение данных с сервера. Возвращает true, если что-то изменилось */
 async function syncPull(first) {
-  const flags0 = [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.schema].join();   // смена состояния базы (выполнен SQL) — тоже повод перерисовать
+  const flags0 = [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.noV8, Sync.schema].join();   // смена состояния базы (выполнен SQL) — тоже повод перерисовать
   const [ms, es, cs] = await Promise.all([
     restAll('machines?select=id,data&order=id'),
     restAll('shift_entries?select=*&order=id'),
@@ -640,6 +673,14 @@ async function syncPull(first) {
       else throw e;
     }
   } else Sync.noV7 = true;
+  let tls = [];
+  try {                                            // база инструмента (появляется после setup8.sql)
+    tls = await restAll('tools?select=*&order=id');
+    Sync.noV8 = false;
+  } catch (e) {
+    if (/PGRST2|42P01|does not exist|schema cache|^404/.test(e.message)) Sync.noV8 = true;
+    else throw e;
+  }
   let as = [];
   if (!Sync.noRoster) {
     try {                                          // таблица явки (появляется после setup3.sql)
@@ -663,7 +704,7 @@ async function syncPull(first) {
     return true;
   }
   if (Sync.dirty || Sync.busy || Sync.queued) return false;   // у нас есть неотправленные правки — не затираем
-  const flagsChanged = flags0 !== [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.schema].join();
+  const flagsChanged = flags0 !== [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.noV8, Sync.schema].join();
   const old = {};
   db.machines.forEach(m => { old[m.id] = m; });
   const byId = {};
@@ -687,7 +728,8 @@ async function syncPull(first) {
   machines.sort((a, b) => String(a.num).localeCompare(String(b.num), 'ru', { numeric: true }));
   const strip = (k, v) => (k === 'drawing' ? undefined : v);
   const before = JSON.stringify(db, strip);
-  let staff = db.staff, roster = db.roster, att = db.att, batches = db.batches, users = db.users, props = db.props, reqs = db.reqs, reps = db.reps;
+  let staff = db.staff, roster = db.roster, att = db.att, batches = db.batches, users = db.users, props = db.props, reqs = db.reqs, reps = db.reps, tools = db.tools;
+  if (!Sync.noV8) { tools = {}; for (const t of tls) tools[t.id] = { id: t.id, name: t.name, spec: t.spec || '', kind: t.kind || '', note: t.note || '', updated_at: t.updated_at }; }
   if (!Sync.noV7) {
     reqs = {}; reps = {};
     for (const q of qs) reqs[q.id] = { id: q.id, day: q.day, shift: q.shift, need: q.need, note: q.note || null, status: q.status, created_by: q.created_by || null, created_tg: q.created_tg == null ? null : +q.created_tg, created_at: q.created_at };
@@ -711,7 +753,7 @@ async function syncPull(first) {
     roster = {};
     for (const r of rs) (roster[r.day] = roster[r.day] || {})[r.staff_id] = r.shift;
   }
-  db = { machines, staff, roster, att, batches, users, props, reqs, reps };
+  db = { machines, staff, roster, att, batches, users, props, reqs, reps, tools };
   const after = JSON.stringify(db, strip);
   Sync.snap = serialize(toRows(db));
   Store.save(db);
@@ -778,8 +820,8 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.28';
-const APP_DATE = '11.12.2026';
+const APP_VERSION = '1.29';
+const APP_DATE = '15.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
 
@@ -837,10 +879,10 @@ const ROLES = {
 };
 const ROLE_CHOICES = ['setter', 'operator', 'manager', 'qc'];
 const PERMS = {
-  setter: ['setup', 'produce', 'editOthers', 'sched', 'attView', 'attEdit', 'checkin', 'approve', 'tab:machines', 'tab:schedule', 'tab:tol', 'tab:threads'],
-  operator: ['produce', 'checkin', 'propose', 'tab:machines', 'tab:schedule', 'tab:tol', 'tab:threads'],
-  manager: ['attView', 'approve', 'tab:machines', 'tab:schedule'],
-  qc: ['tab:machines', 'tab:tol', 'tab:threads']
+  setter: ['setup', 'produce', 'editOthers', 'sched', 'attView', 'attEdit', 'checkin', 'approve', 'tab:machines', 'tab:schedule', 'tab:tools', 'tab:tol', 'tab:threads'],
+  operator: ['produce', 'checkin', 'propose', 'tab:machines', 'tab:schedule', 'tab:tools', 'tab:tol', 'tab:threads'],
+  manager: ['attView', 'approve', 'tab:machines', 'tab:schedule', 'tab:tools'],
+  qc: ['tab:machines', 'tab:tools', 'tab:tol', 'tab:threads']
 };
 // какие разделы станка видит роль
 const MACHINE_MENU = {
@@ -904,7 +946,8 @@ function modal(title, fields, onSave, onDelete, init, okLabel) {
     else if (f.type === 'textarea') input = `<textarea name="${f.k}" rows="${f.rows || 4}">${esc(v)}</textarea>`;
     else {
       const isNum = f.type === 'number', zero = isNum && String(v).trim() !== '' && num(v) === 0;   // 0 не подставляем — показываем подсказкой
-      input = `<input name="${f.k}" type="text" ${isNum ? 'inputmode="decimal"' : ''} value="${zero ? '' : esc(v)}" placeholder="${esc(f.ph || (isNum ? '0' : ''))}">`;
+      input = `<input name="${f.k}" type="text" ${isNum ? 'inputmode="decimal"' : ''} value="${zero ? '' : esc(v)}" placeholder="${esc(f.ph || (isNum ? '0' : ''))}" ${f.list ? `list="dl-${f.k}" autocomplete="off"` : ''}>` +
+        (f.list ? `<datalist id="dl-${f.k}">${f.list.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>` : '');
     }
     return `<div class="input-group"><label>${esc(f.label)}</label>${input}</div>`;
   };
@@ -953,6 +996,7 @@ function autoCollet(w) {
 
 /* ===================== СХЕМА СТАНКА (SVG) ===================== */
 function schematic(m) {
+  if (typeof mKind === 'function' && mKind(m) === 'lathe') return schematicLathe(m);
   const tools = m.tools.slice(0, 6);
   const toolSvg = tools.map((t, i) => {
     const x = 150 + i * 22;
@@ -976,6 +1020,36 @@ function schematic(m) {
   </svg>`;
 }
 
+// патронный токарный: №7 Doosan Puma 2100LSY (противошпиндель + ось Y), №8 Romi E320 (задняя бабка)
+function schematicLathe(m) {
+  const sub = numOf(m) === 7, tools = m.tools.slice(0, 8);
+  const tx = 205, ty = 28, R = 22;
+  const pos = tools.map((t, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(8, tools.length);
+    return `<text x="${(tx + Math.cos(a) * (R + 9)).toFixed(1)}" y="${(ty + Math.sin(a) * (R + 9) + 3).toFixed(1)}" font-size="7" text-anchor="middle" fill="#4A607A" font-weight="700">${esc(t.code || '')}</text>`; }).join('');
+  return `<svg viewBox="0 0 400 150" width="100%" style="display:block">
+    <rect x="1" y="1" width="398" height="148" rx="14" fill="#F8FAFC" stroke="#DCE3EB"/>
+    <rect x="14" y="44" width="62" height="72" rx="8" fill="#2B3A4A"/>
+    <text x="45" y="70" font-size="10" fill="#fff" text-anchor="middle" font-weight="700">MAIN</text>
+    <text x="45" y="86" font-size="9" fill="#C9D6E2" text-anchor="middle">${esc(m.collets.main || '—')}</text>
+    <rect x="76" y="50" width="16" height="60" rx="3" fill="#607282"/>
+    <rect x="92" y="56" width="10" height="12" fill="#8FA0AF"/><rect x="92" y="92" width="10" height="12" fill="#8FA0AF"/>
+    <text x="90" y="126" font-size="8" fill="#7B8E9E" text-anchor="middle">патрон</text>
+    <rect x="102" y="70" width="${sub ? 150 : 140}" height="20" rx="3" fill="#E28743"/>
+    <circle cx="${tx}" cy="${ty}" r="${R}" fill="#4A90E2" opacity=".9"/><circle cx="${tx}" cy="${ty}" r="7" fill="#fff" opacity=".85"/>
+    <rect x="${tx - 3}" y="${ty + R - 2}" width="6" height="18" rx="2" fill="#4A90E2"/>
+    ${pos}
+    ${sub ? `<rect x="322" y="44" width="62" height="72" rx="8" fill="#4A607A"/>
+    <text x="353" y="70" font-size="10" fill="#fff" text-anchor="middle" font-weight="700">SUB</text>
+    <text x="353" y="86" font-size="9" fill="#C9D6E2" text-anchor="middle">${esc(m.collets.back || '—')}</text>
+    <rect x="306" y="50" width="16" height="60" rx="3" fill="#607282"/>
+    <text x="${tx + 44}" y="22" font-size="9" fill="#7B8E9E">ось Y</text>`
+    : `<rect x="300" y="66" width="22" height="28" rx="3" fill="#8FA0AF"/><path d="M300 72 L284 80 L300 88 Z" fill="#8FA0AF"/>
+    <rect x="322" y="54" width="62" height="52" rx="8" fill="#4A607A"/>
+    <text x="353" y="76" font-size="9" fill="#fff" text-anchor="middle" font-weight="700">ЗАДНЯЯ</text><text x="353" y="88" font-size="9" fill="#fff" text-anchor="middle" font-weight="700">БАБКА</text>`}
+    <text x="14" y="140" font-size="10" fill="#7B8E9E">Ø${esc(m.bar.dia || '—')} мм · ${esc(m.model || 'станок')} · патронный токарный</text>
+  </svg>`;
+}
+
 /* ===================== ЭКРАНЫ ===================== */
 function header(title, sub, back) {
   return `<div class="app-header">
@@ -986,21 +1060,26 @@ function header(title, sub, back) {
 }
 
 function viewList() {
-  const cards = db.machines.map(m => {
-    const done = doneOf(m), pct = m.part.qty ? Math.min(100, done / m.part.qty * 100) : 0;
-    return `<div class="ui-card machine-card" data-act="open" data-id="${m.id}">
+  setTimeout(fleetCheck, 0);
+  const list = db.machines.slice().sort((a, b) => (fleetNo(a) || 99) - (fleetNo(b) || 99) || String(a.num).localeCompare(String(b.num), 'ru', { numeric: true }));
+  const runN = list.filter(m => mRun(m)).length;
+  const cards = list.map(m => {
+    const done = doneOf(m), pct = m.part.qty ? Math.min(100, done / m.part.qty * 100) : 0, run = mRun(m);
+    return `<div class="ui-card machine-card ${run ? 'm-run' : 'm-idle'}" data-act="open" data-id="${m.id}">
       <div class="machine-top">
-        <div><div class="card-tag">Станок №${esc(m.num)}</div><div class="card-title" style="margin-bottom:4px">${esc(m.model || 'Без модели')}</div></div>
-        <div class="num-badge">№${esc(m.num)}</div>
+        <div><div class="card-tag">${run ? '<span class="m-dot"></span>В работе' : '<span class="m-dot off"></span>Простаивает' + (m.stateWhy ? ' · ' + esc(m.stateWhy) : '')}${m.stateTs ? ' · с ' + fmtDT(m.stateTs) : ''}</div><div class="card-title" style="margin-bottom:4px">${esc(m.model || 'Без модели')}</div></div>
+        <div class="num-badge">№${esc(String(fleetNo(m) || m.num))}</div>
       </div>
       <div class="muted">${m.part.name ? '📦 ' + esc(m.part.name) : 'Деталь не задана'}${m.bar.dia ? ' · Ø' + esc(m.bar.dia) : ''}</div>
+      ${(() => { const w = mWho(m); return w.length ? `<div class="m-who">👷 ${w.map(esc).join(', ')}</div>` : ''; })()}
       <div class="progress-txt mt"><span>Выработка</span><span>${fmtNum(done, 0)} / ${fmtNum(m.part.qty, 0)} шт</span></div>
       <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
     </div>`;
   }).join('');
-  return header('SwissControl', 'Мониторинг автоматов ЧПУ', false) + adminBanner() + (cards || '<div class="empty">Станков пока нет</div>') +
-    (db.machines.length ? '<button class="action-button secondary" data-act="allHistory" style="margin-bottom:12px">🗂 История деталей по всем станкам</button>' : '') +
-    (can('setup') ? '<button class="action-button" data-act="addMachine">+ Добавить станок</button>' : '');
+  const sp = shiftPeople(), cs = currentShift();
+  const shiftBox = `<div class="ui-card m-shift"><b>${cs.type === 'night' ? '🌙 Ночная' : '☀️ Дневная'} смена</b> · ${sp.list.length ? esc(sp.list.join(', ')) + ` <span class="muted">(${sp.how})</span>` : '<span class="muted">в графике никого</span>'}</div>`;
+  return header('SwissControl', `В работе ${runN} из ${list.length} станков`, false) + adminBanner() + (db.staff.length ? shiftBox : '') + (cards || '<div class="empty">Станков пока нет</div>') +
+    (db.machines.length ? '<button class="action-button secondary" data-act="allHistory" style="margin-bottom:12px">🗂 История деталей по всем станкам</button>' : '');
 }
 
 /* ===================== ПРОГНОЗ ПО ПАРТИИ =====================
@@ -1079,13 +1158,18 @@ function viewMachine() {
   const toolsCnt = m.tools.length;
   const cs = currentShift();
   const csLabel = SHIFT_NAMES[cs.type] + ' · ' + cs.date.split('-').reverse().slice(0, 2).join('.');
-  return header('Станок №' + m.num, m.model, true) +
-  `<div class="ui-card">${schematic(m)}
+  const run = mRun(m), canState = can('produce') || can('setup');
+  return header('Станок №' + (fleetNo(m) || m.num), m.model, true) +
+  `<div class="ui-card m-state ${run ? 'm-run' : 'm-idle'}">
+    <div><b>${run ? '<span class="m-dot"></span>В работе' : '<span class="m-dot off"></span>Простаивает'}</b><div class="muted">${!run && m.stateWhy ? esc(m.stateWhy) + ' · ' : ''}${m.stateTs ? 'с ' + fmtDT(m.stateTs) + (m.stateBy ? ' · ' + esc(m.stateBy) : '') : run ? 'станок работает' : 'станок стоит'}</div>${(() => { const w = mWho(m); return w.length ? `<div class="m-who">👷 на смене: ${w.map(esc).join(', ')}</div>` : ''; })()}</div>
+    ${canState ? `<button class="action-button ${run ? 'secondary' : 'orange'} m-sbtn" data-act="mState">${run ? '⏸ Остановить' : '▶ Запустить'}</button>` : ''}
+  </div>
+  <div class="ui-card">${schematic(m)}
     <div class="params-grid mt">
       <div class="param-cell"><span class="param-lbl">📦 Деталь</span><span class="param-val">${esc(m.part.name || '—')}</span></div>
       <div class="param-cell"><span class="param-lbl">📏 Пруток</span><span class="param-val">${m.bar.dia ? 'Ø' + esc(m.bar.dia) + ' мм' : '—'}</span></div>
-      <div class="param-cell"><span class="param-lbl">🌀 Цанга Main</span><span class="param-val">${esc(m.collets.main || '—')}</span></div>
-      <div class="param-cell"><span class="param-lbl">🌀 Цанга Back</span><span class="param-val">${esc(m.collets.back || '—')}</span></div>
+      <div class="param-cell"><span class="param-lbl">🌀 ${mKind(m) === 'lathe' ? 'Патрон' : 'Цанга Main'}</span><span class="param-val">${esc(m.collets.main || '—')}</span></div>
+      <div class="param-cell"><span class="param-lbl">🌀 ${mKind(m) === 'lathe' ? (numOf(m) === 7 ? 'Противошпиндель' : 'Задняя бабка') : 'Цанга Back'}</span><span class="param-val">${esc(m.collets.back || '—')}</span></div>
     </div>
     <div class="progress-txt"><span>Выработка партии</span><span><span style="color:#E28743;font-weight:800">${fmtNum(done, 0)}</span> / ${fmtNum(qty, 0)} шт</span></div>
     <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
@@ -1311,22 +1395,23 @@ function rerender() {
 
 /* ===================== ДЕЙСТВИЯ ===================== */
 function machineFields(m) {
-  return [
+  const fixed = typeof fleetNo === 'function' && fleetNo(m), lathe = fixed && mKind(m) === 'lathe';
+  return (fixed ? [] : [
     { k: 'num', label: 'Номер станка', value: m.num },
-    { k: 'model', label: 'Модель', value: m.model, ph: 'Citizen L20, Star SR-20...' },
+    { k: 'model', label: 'Модель', value: m.model, ph: 'Citizen L20, Star SR-20...' }]).concat([
     { k: 'partName', label: 'Деталь', value: m.part.name },
     { k: 'len', label: 'Длина детали (мм)', type: 'number', value: m.part.len },
     { k: 'qty', label: 'Партия (шт)', type: 'number', value: m.part.qty },
     { k: 'dia', label: 'Пруток Ø (мм)', type: 'number', value: m.bar.dia },
-    { k: 'cm', label: 'Цанга Main', value: m.collets.main },
-    { k: 'cb', label: 'Цанга Back', value: m.collets.back },
+    { k: 'cm', label: lathe ? 'Зажим главного шпинделя (кулачки / цанга)' : 'Цанга Main', value: m.collets.main },
+    { k: 'cb', label: lathe ? (mKind(m) === 'lathe' && numOf(m) === 7 ? 'Зажим противошпинделя' : 'Задняя бабка / зажим') : 'Цанга Back', value: m.collets.back },
     { k: 'cutW', label: 'Ширина отрезного (мм)', type: 'number', value: m.cutW },
     { k: 'cycle', label: 'Время цикла на 1 деталь (сек)', type: 'number', value: m.cycle || '', ph: 'например 24,5' },
     { k: 'eff', label: 'Загрузка станка, % (простои, смена прутка, наладка)', type: 'number', value: m.eff || 85 }
-  ];
+  ]);
 }
 function applyMachine(m, o) {
-  m.num = o.num || m.num; m.model = o.model;
+  m.num = o.num || m.num; if (o.model !== undefined) m.model = o.model;
   m.part = { name: o.partName, len: num(o.len), qty: num(o.qty) };
   m.bar.dia = num(o.dia);
   m.collets = { main: o.cm || (num(o.dia) > 0 ? fP(num(o.dia)) : ''), back: o.cb };
@@ -1372,7 +1457,7 @@ const Actions = {
       applyMachine(m, o);
       if (!m.batchStart) m.batchStart = batchFirstDay(m) || new Date().toISOString();
       save(); render();
-    }, () => {
+    }, fleetNo(m) ? null : () => {
       for (const [id, b] of Object.entries(db.batches)) if (b.machine_id === m.id) delete db.batches[id];
       db.machines = db.machines.filter(x => x.id !== m.id); save(); ui.view = 'list'; render();
     }, autoCollet);
@@ -1397,17 +1482,17 @@ const Actions = {
     const m = curM();
     modal('Новый инструмент', [
       { k: 'code', label: 'Позиция (T01...)', value: 'T' + pad(m.tools.length + 1) },
-      { k: 'name', label: 'Название', value: '' },
-      { k: 'spec', label: 'Пластина / размер', value: '' }
-    ], o => { m.tools.push({ id: uid(), code: o.code, name: o.name, spec: o.spec }); save(); rerender(); });
+      { k: 'name', label: 'Название (подсказки — из базы инструмента)', value: '', list: tlNames() },
+      { k: 'spec', label: 'Пластина / размер', value: '', list: tlSpecs() }
+    ], o => { m.tools.push({ id: uid(), code: o.code, name: o.name, spec: o.spec }); toolsScan(); save(); rerender(); });
   },
   toolEdit(d) {
     const m = curM(), t = m.tools.find(x => x.id === d.id);
     modal('Инструмент', [
       { k: 'code', label: 'Позиция', value: t.code },
-      { k: 'name', label: 'Название', value: t.name },
-      { k: 'spec', label: 'Пластина / размер', value: t.spec }
-    ], o => { Object.assign(t, o); save(); rerender(); },
+      { k: 'name', label: 'Название', value: t.name, list: tlNames() },
+      { k: 'spec', label: 'Пластина / размер', value: t.spec, list: tlSpecs() }
+    ], o => { Object.assign(t, o); toolsScan(); save(); rerender(); },
       () => { m.tools = m.tools.filter(x => x.id !== t.id); save(); rerender(); });
   },
   toolChange(d) {
@@ -1420,7 +1505,7 @@ const Actions = {
     ], o => {
       m.changes.push({ id: uid(), ts: new Date().toISOString(), who: user, code: t.code, tool: t.name, reason: o.reason, spec: o.spec, comment: o.comment });
       t.spec = o.spec || t.spec;
-      save(); rerender();
+      toolsScan(); save(); rerender();
     });
   },
 
@@ -3171,9 +3256,212 @@ function viewCalcMenu() {
 }
 const CNT_ICON = `<svg viewBox="0 0 170 90" width="170" height="90"><path d="M8 78 L8 52 L30 52 Q44 52 48 38 L52 30 L104 30 L110 24 L162 24 L162 78" fill="none" stroke="#2B3A4A" stroke-width="4" stroke-linejoin="round"/><line x1="4" y1="80" x2="166" y2="80" stroke="#E28743" stroke-width="2" stroke-dasharray="10 4 2 4"/><circle cx="30" cy="52" r="4" fill="#E28743"/><circle cx="104" cy="30" r="4" fill="#E28743"/><circle cx="110" cy="24" r="4" fill="#E28743"/></svg>`;
 
+
+/* =====================================================================
+   ПОСТОЯННЫЙ ПАРК СТАНКОВ И СОСТОЯНИЕ «В РАБОТЕ / ПРОСТАИВАЕТ»
+   ===================================================================== */
+// [номер, модель, тип]: swiss — продольный автомат (люнетная втулка, противошпиндель), lathe — патронный токарный с ЧПУ
+const FLEET = [[1, 'Sowin SZ386', 'swiss'], [2, 'Sowin SZ-255E2', 'swiss'], [3, 'Sowin SZ386', 'swiss'], [4, 'Sowin SZ-255E2', 'swiss'],
+  [5, 'Sowin SZ-255E2', 'swiss'], [6, 'Tsugami S205A', 'swiss'], [7, 'Doosan Puma 2100LSY', 'lathe'], [8, 'Romi E320', 'lathe']];
+const numOf = m => parseInt(String(m.num).replace(/\D/g, ''), 10);
+const fleetNo = m => { const n = numOf(m); return FLEET.some(f => f[0] === n) ? n : 0; };
+const fleetOf = m => FLEET.find(f => f[0] === numOf(m)) || null;
+const mKind = m => (fleetOf(m) || [])[2] || 'swiss';
+const mEmpty = m => !(m.part && m.part.name) && !(m.tools || []).length && !(m.changes || []).length && !Object.keys(m.shifts || {}).length &&
+  !(m.program && (m.program.text || m.program.name)) && !Object.values(db.batches).some(b => b.machine_id === m.id);
+// кто работал на станке в текущую смену: записи выработки + кто запускал/останавливал
+function mWho(m) {
+  const cs = currentShift(), out = new Set();
+  (m.shifts[cs.date] || []).filter(e => shiftOf(e) === cs.type && e.who).forEach(e => out.add(e.who));
+  if (m.stateBy && m.stateTs) { const t = new Date(m.stateTs), st = shiftStart(cs.date, cs.type === 'night' ? 'n' : 'd'); if (t >= st) out.add(m.stateBy); }
+  return [...out];
+}
+// кто сейчас на смене в цеху: отметились по QR, иначе — по графику
+function shiftPeople() {
+  const now = new Date(), cs = currentShift(), t = cs.type === 'night' ? 'n' : 'd';
+  const came = db.staff.filter(p => openAtt(p.id, now)).map(p => p.name);
+  if (came.length) return { list: came, how: 'отметились' };
+  return { list: db.staff.filter(p => rosterGet(cs.date, p.id) === t).map(p => p.name), how: 'по графику' };
+}
+const mRun = m => (m.state ? m.state === 'run' : !!(m.part && m.part.name));
+const IDLE_WHY = ['Нет заготовки', 'Наладка / переналадка', 'Ремонт', 'Нет оператора', 'Нет заказа', 'Другое'];
+// у наладчика/админа: если какого-то из 8 станков нет — создаём (id постоянный, чтобы два телефона не сделали дубль)
+function fleetCheck() {
+  if (!can('setup') || (Sync.enabled && !Sync.ready)) return;
+  let ch = 0;
+  for (const [n, model] of FLEET) {
+    let same = db.machines.filter(m => numOf(m) === n);
+    // пустые дубли (без детали, инструмента, истории) убираем — номер у каждого станка один
+    if (same.length > 1) {
+      const keep = same.find(m => !mEmpty(m)) || same[0];
+      const drop = same.filter(m => m !== keep && mEmpty(m));
+      if (drop.length) { db.machines = db.machines.filter(m => !drop.includes(m)); same = same.filter(m => !drop.includes(m)); ch++; }
+    }
+    if (!same.length) {
+      const m = newMachine(String(n), model); m.id = 'fleet' + n; m.state = 'idle';
+      db.machines.push(m); ch++; continue;
+    }
+    same.forEach(m => { if (m.model !== model) { m.model = model; ch++; } if (String(m.num) !== String(n)) { m.num = String(n); ch++; } });
+  }
+  if (ch) { save(); if (ui.tab === 'machines' && ui.view === 'list') rerender(); }
+}
+Object.assign(Actions, {
+  mState() {
+    if (!(can('produce') || can('setup'))) return;
+    const m = curM(); if (!m) return;
+    if (!mRun(m)) { m.state = 'run'; m.stateWhy = ''; m.stateTs = new Date().toISOString(); m.stateBy = user || ''; save(); rerender(); return; }
+    choice('Почему станок стоит?', `Станок №${esc(String(fleetNo(m) || m.num))} ${esc(m.model || '')} — отметим как простаивающий.`,
+      IDLE_WHY.map(w => [w, 'secondary', () => { m.state = 'idle'; m.stateWhy = w; m.stateTs = new Date().toISOString(); m.stateBy = user || ''; save(); rerender(); }]).concat([['Отмена', '']]));
+  }
+});
+
+/* =====================================================================
+   БАЗА ИНСТРУМЕНТА (вкладка «Инструмент»)
+   Пополняется сама: всё, что записано в наладках станков, попадает в базу.
+   Ключ записи — название + пластина/размер, поэтому один и тот же инструмент
+   на разных станках — одна запись, а «где стоит сейчас» считается по наладкам.
+   ===================================================================== */
+const toolsOn = () => !(Sync.enabled && Sync.noV8);
+const tlNorm = t => String(t || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+// кириллица, похожая на латиницу (СС0904 / CC0904, Т23 / T23) — для сравнения это одно и то же
+const LOOK = { 'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x' };
+const tlSpecKey = sp => tlNorm(sp).replace(/[авекмнорстух]/g, c => LOOK[c]).replace(/\s+/g, '').replace(/,/g, '.').replace(/^(\d+)\.0+$/, '$1').replace(/^(\d+\.\d*?)0+$/, '$1');
+const tlNameKey = n => tlNorm(n).replace(/\s*,\s*/g, ', ').replace(/[авекмнорстух]/g, c => LOOK[c]);
+// «Сверло 25.0» без размера → название «Сверло», размер «25.0»
+function tlSplit(name, spec) {
+  name = String(name || '').trim().replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', '); spec = String(spec || '').trim();
+  if (!spec) { const r = /^(.*\D)\s+[Øø⌀]?(\d+(?:[.,]\d+)?)$/.exec(name); if (r && !/гравер|\d$/i.test(r[1].trim())) { name = r[1].trim(); spec = r[2]; } }
+  return { name, spec };
+}
+const tlId = (name0, spec0) => { const { name, spec } = tlSplit(name0, spec0); const k = tlNameKey(name) + '|' + tlSpecKey(spec); let h = 5381; for (let i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return 'tl' + h.toString(36) + k.length.toString(36); };
+const TL_KINDS = ['Резец проходной', 'Резец торцевой / фасочный', 'Резец отрезной', 'Резец канавочный', 'Резец расточной', 'Резьбовой резец', 'Сверло', 'Центровка', 'Метчик', 'Плашка', 'Фреза', 'Гравер', 'Развёртка', 'Другое'];
+function tlGuess(name) {
+  const n = tlNorm(name);
+  const rules = [[/отрез/, 'Резец отрезной'], [/канав|прорез/, 'Резец канавочный'], [/расточ/, 'Резец расточной'], [/резьб/, 'Резьбовой резец'], [/центр/, 'Центровка'],
+    [/сверл/, 'Сверло'], [/метчик|мечик/, 'Метчик'], [/плашк/, 'Плашка'], [/фрез/, 'Фреза'], [/гравер|гравир/, 'Гравер'], [/разв[её]рт/, 'Развёртка'],
+    [/торц|фаск/, 'Резец торцевой / фасочный'], [/проход|контур|чистов|чернов|резец/, 'Резец проходной']];
+  const r = rules.find(([re]) => re.test(n)); return r ? r[1] : 'Другое';
+}
+// всё, что стоит на станках, — в базу (если такого ещё нет)
+function toolsScan() {
+  if (!toolsOn() || !can('setup')) return 0;
+  let add = 0;
+  // первый раз (база пустая) забираем и историю — архив партий и журнал замен; дальше только то, что стоит на станках,
+  // чтобы удалённое из базы не возвращалось из старых записей
+  const first = !Object.keys(db.tools).length;
+  for (const x of tlSeen(!first)) {
+    const id = tlId(x.name, x.spec);
+    if (db.tools[id]) continue;
+    const c = tlSplit(x.name, x.spec);
+    db.tools[id] = { id, name: c.name, spec: c.spec, kind: tlGuess(c.name), note: '', updated_at: new Date().toISOString() };
+    add++;
+  }
+  return add;
+}
+// всё, что когда-либо записывали: инструмент на станках, в архиве партий и в журнале замен
+function tlSeen(onlyMachines) {
+  const out = [];
+  for (const m of db.machines) for (const t of m.tools || []) out.push({ name: t.name, spec: t.spec });
+  if (onlyMachines) return out.filter(x => String(x.name || '').trim());
+  for (const b of Object.values(db.batches)) for (const t of ((b.data || {}).tools || [])) out.push({ name: t.name, spec: t.spec });
+  for (const m of db.machines) for (const c of m.changes || []) out.push({ name: c.tool, spec: c.spec });
+  return out.filter(x => String(x.name || '').trim());
+}
+const tlNames = () => [...new Set(Object.values(db.tools).map(t => t.name).concat(db.machines.flatMap(m => (m.tools || []).map(t => t.name))).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+const tlSpecs = () => [...new Set(Object.values(db.tools).map(t => t.spec).concat(db.machines.flatMap(m => (m.tools || []).map(t => t.spec))).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+const tlWhere = tl => db.machines.flatMap(m => (m.tools || []).filter(t => tlId(t.name, t.spec) === tl.id).map(t => ({ m, code: t.code })));
+function tlChanges(tl) {
+  const n = tlNameKey(tl.name), out = [];
+  for (const m of db.machines) for (const c of m.changes || []) if (tlId(c.tool, c.spec) === tl.id || (!String(c.spec || '').trim() && tlNameKey(tlSplit(c.tool, '').name) === n)) out.push(c);
+  return out.sort((a, b) => new Date(b.ts) - new Date(a.ts));
+}
+// список: из базы, а если базы ещё нет (не выполнен setup8.sql) — то, что стоит на станках
+function tlList() {
+  const map = {};
+  if (toolsOn()) Object.values(db.tools).forEach(t => { map[t.id] = t; });
+  for (const x of tlSeen()) {
+    const id = tlId(x.name, x.spec);
+    if (!map[id]) { const c = tlSplit(x.name, x.spec); map[id] = { id, name: c.name, spec: c.spec, kind: tlGuess(c.name), note: '', auto: true }; }
+  }
+  return Object.values(map);
+}
+ui.tl = { q: '', f: 'all' };
+function tlCards() {
+  const q = tlNorm(ui.tl.q);
+  let list = tlList().map(t => ({ t, where: tlWhere(t) }));
+  if (ui.tl.f === 'on') list = list.filter(x => x.where.length);
+  if (ui.tl.f === 'off') list = list.filter(x => !x.where.length);
+  if (q) list = list.filter(x => (tlNorm(x.t.name) + ' ' + tlNorm(x.t.spec) + ' ' + tlNorm(x.t.kind) + ' ' + tlNorm(x.t.note)).includes(q) || x.where.some(w => ('№' + (fleetNo(w.m) || w.m.num) + ' ' + w.code).toLowerCase().includes(q)));
+  list.sort((a, b) => (b.where.length > 0) - (a.where.length > 0) || (a.t.kind || '').localeCompare(b.t.kind || '', 'ru') || a.t.name.localeCompare(b.t.name, 'ru'));
+  if (!list.length) return '<div class="empty">Ничего не найдено</div>';
+  return list.map(({ t, where }) => {
+    const ch = tlChanges(t);
+    return `<div class="ui-card tl-card ${where.length ? 'tl-on' : ''}" ${can('setup') && toolsOn() ? `data-act="tlEdit" data-id="${t.id}"` : ''}>
+      <div class="tl-top"><div><div class="tl-name">${esc(t.name)}</div>${t.spec ? `<div class="tl-spec">${esc(t.spec)}</div>` : ''}</div>${t.kind ? `<span class="tl-kind">${esc(t.kind)}</span>` : ''}</div>
+      <div class="tl-where">${where.length ? where.map(w => `<span class="tl-m">№${esc(String(fleetNo(w.m) || w.m.num))} · ${esc(w.code || '')}</span>`).join('') : '<span class="muted">сейчас ни на одном станке</span>'}</div>
+      ${ch.length ? `<div class="muted">замен: ${ch.length} · последняя ${fmtDT(ch[0].ts)}</div>` : ''}
+      ${t.note ? `<div class="muted">📝 ${esc(t.note)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function viewToolLib() {
+  if (toolsScan()) setTimeout(save, 0);
+  const all = tlList(), on = all.filter(t => tlWhere(t).length).length;
+  const warn = !toolsOn() ? (isOwner() || can('setup') ? '<div class="ui-card"><div class="warn-box" style="margin:0">🔧 Чтобы база инструмента сохранялась и её можно было редактировать, выполните один раз <b>setup8.sql</b> в Supabase. Пока показываю то, что стоит на станках.</div></div>' : '') : '';
+  return header('Инструмент', `в базе ${all.length} · стоит на станках ${on}`, false) + warn +
+    `<div class="ui-card tl-bar">
+      <input type="text" id="tl-q" placeholder="Поиск: название, пластина, №станка, T…" value="${esc(ui.tl.q)}">
+      <div class="seg">${[['all', 'Все'], ['on', 'Стоят сейчас'], ['off', 'Не используются']].map(([v, l]) => `<div class="seg-i ${ui.tl.f === v ? 'on' : ''}" data-act="tlFilter" data-v="${v}">${l}</div>`).join('')}</div>
+    </div>
+    <div id="tl-list">${tlCards()}</div>
+    ${can('setup') && toolsOn() ? '<button class="action-button" data-act="tlAdd">+ Добавить в базу</button>' : ''}
+    <div class="muted mt">База пополняется сама: всё, что наладчик записывает в «Инструменты» станка при наладке, появляется здесь. ${can('setup') ? 'Тап по карточке — изменить или удалить.' : ''}</div>`;
+}
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'tl-q') { ui.tl.q = e.target.value; const l = document.getElementById('tl-list'); if (l) l.innerHTML = tlCards(); }
+});
+const tlFields = t => [
+  { k: 'name', label: 'Название', value: t.name, list: tlNames() },
+  { k: 'spec', label: 'Пластина / размер', value: t.spec, list: tlSpecs() },
+  { k: 'kind', label: 'Группа', type: 'select', options: TL_KINDS, value: TL_KINDS.includes(t.kind) ? t.kind : 'Другое' },
+  { k: 'note', label: 'Заметка (поставщик, остаток, где лежит…)', type: 'textarea', rows: 2, value: t.note || '' }
+];
+Object.assign(Actions, {
+  tlFilter(d) { ui.tl.f = d.v; rerender(); },
+  tlAdd() {
+    modal('Инструмент в базу', tlFields({ name: '', spec: '', kind: 'Резец проходной', note: '' }), o => {
+      if (!String(o.name || '').trim()) { alert('Введите название'); return false; }
+      const id = tlId(o.name, o.spec);
+      if (db.tools[id]) { alert('Такой инструмент уже есть в базе'); return false; }
+      const c = tlSplit(o.name, o.spec);
+      db.tools[id] = { id, name: c.name, spec: c.spec, kind: o.kind, note: o.note || '', updated_at: new Date().toISOString() };
+      save(); rerender();
+    });
+  },
+  tlEdit(d) {
+    const t = db.tools[d.id]; if (!t) return;
+    const where = tlWhere(t);
+    modal('Инструмент', tlFields(t), o => {
+      if (!String(o.name || '').trim()) { alert('Введите название'); return false; }
+      const { name, spec } = tlSplit(o.name, o.spec), id = tlId(name, spec), now = new Date().toISOString();
+      if (id !== t.id) {
+        if (db.tools[id]) { alert('Инструмент с таким названием и пластиной уже есть в базе'); return false; }
+        // переименовали — меняем и на станках, где он стоит, чтобы связь не потерялась
+        where.forEach(w => (w.m.tools || []).forEach(x => { if (tlId(x.name, x.spec) === t.id) { x.name = name; x.spec = spec; } }));
+        delete db.tools[t.id];
+      }
+      db.tools[id] = { id, name, spec, kind: o.kind, note: o.note || '', updated_at: now };
+      save(); rerender();
+    }, where.length ? null : () => { delete db.tools[t.id]; save(); rerender(); });
+    if (where.length) setTimeout(() => { const box = document.querySelector('.modal .input-group'); if (box) box.insertAdjacentHTML('beforebegin', `<div class="muted" style="margin-bottom:8px">Стоит на: ${where.map(w => '№' + (fleetNo(w.m) || w.m.num) + ' ' + esc(w.code || '')).join(', ')}. Переименование изменит его и там. Удалить из базы можно, когда он снят со всех станков.</div>`); }, 0);
+  }
+});
+needPerm('setup', ['tlAdd', 'tlEdit']);
+
 const TABS = [
   { k: 'machines', ico: '🏭', t: 'Станки' },
   { k: 'schedule', ico: '📅', t: 'График' },
+  { k: 'tools', ico: '🔧', t: 'Инструмент' },
   { k: 'tol', ico: '📏', t: 'Допуски' },
   { k: 'threads', ico: '🧮', t: 'Расчёты' }
 ];
@@ -3197,6 +3485,7 @@ function tabHtml() {
   if (ui.tab === 'threads') return !ui.calc ? viewCalcMenu() : ui.calc === 'cnt' ? viewContour() : viewThreads();
   if (ui.tab === 'schedule') return gateView() || viewSchedule();
   if (ui.tab === 'tol') return viewTol();
+  if (ui.tab === 'tools') return gateView() || viewToolLib();
   return gateView() || views[ui.view]();
 }
 
