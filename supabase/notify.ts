@@ -1,5 +1,6 @@
 // ============================================================
-// SwissControl: уведомления о графике, запросы на смены (в т.ч. пачкой дней), файлы программ в Telegram (версия 1.24)
+// SwissControl: уведомления о графике, запросы на смены (в т.ч. пачкой дней), файлы программ в Telegram,
+// вход с компьютера через Telegram Login Widget (версия 1.25)
 // Supabase → Edge Functions → Deploy a new function → Via Editor.
 // Имя функции: notify. Вставьте ВЕСЬ этот текст вместо примера и нажмите Deploy.
 // Нужен секрет TELEGRAM_BOT_TOKEN (Edge Functions → Secrets).
@@ -11,6 +12,7 @@ const EDIT_ROLES = ['setter'];                      // кто ещё может 
 const FILE_ROLES = ['setter', 'operator', 'qc', 'manager'];   // кто может получать файлы программ (себе в чат)
 const APP_URL_DEFAULT = 'https://atlaskh.github.io/swisscontrol/?open=schedule';   // сразу на вкладку «График»
 const MAX_AGE_SEC = 7 * 24 * 3600;                  // подпись Telegram действует не дольше недели
+const LOGIN_MAX_AGE_SEC = 30 * 24 * 3600;           // вход в браузере (Login Widget) — 30 дней
 const DAY_START = 6, NIGHT_START = 18;
 
 const env = (k: string): string => ((globalThis as any).Deno ? (globalThis as any).Deno.env.get(k) : (globalThis as any).process.env[k]) || '';
@@ -44,6 +46,26 @@ async function checkInitData(initData: string, botToken: string) {
   const user = JSON.parse(p.get('user') || 'null');
   if (!user || !user.id) throw new Error('в подписи нет пользователя');
   return user as { id: number; first_name?: string };
+}
+
+// ---------- вход с компьютера: Telegram Login Widget ----------
+// Ключ — SHA-256 от токена бота, строка — все поля, кроме hash, по алфавиту «ключ=значение» через перевод строки.
+async function checkLogin(login: any, botToken: string) {
+  if (!login || typeof login !== 'object' || !login.hash || !login.id) throw new Error('нет подписи входа Telegram — войдите заново');
+  const pairs = Object.keys(login).filter(k => k !== 'hash' && login[k] !== undefined && login[k] !== null && login[k] !== '').sort().map(k => k + '=' + login[k]);
+  const secret = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(botToken)));
+  if (hex(await hmac(secret, pairs.join('\n'))) !== String(login.hash)) throw new Error('подпись входа Telegram не сходится — войдите заново');
+  const age = Date.now() / 1000 - Number(login.auth_date || 0);
+  if (!(age < LOGIN_MAX_AGE_SEC)) throw new Error('вход через Telegram устарел — войдите заново');
+  return { id: Number(login.id), first_name: login.first_name, last_name: login.last_name, username: login.username };
+}
+let BOT_NAME = '';
+async function botName(token: string) {
+  if (BOT_NAME) return BOT_NAME;
+  const r = await fetch('https://api.telegram.org/bot' + token + '/getMe');
+  const j = await r.json().catch(() => ({}));
+  if (j && j.ok && j.result && j.result.username) BOT_NAME = j.result.username;
+  return BOT_NAME;
 }
 
 // ---------- база ----------
@@ -211,9 +233,13 @@ export async function handler(req: Request): Promise<Response> {
   let body: any;
   try { body = await req.json(); } catch { return json({ error: 'неверный запрос' }, 400); }
 
+  // имя бота для кнопки «Войти через Telegram» (без входа: это не секрет)
+  if (body.action === 'bot') { try { return json({ username: await botName(token) }); } catch (e) { return json({ error: (e as Error).message }, 502); } }
+
   let user;
-  try { user = await checkInitData(String(body.initData || ''), token); }
+  try { user = body.initData ? await checkInitData(String(body.initData), token) : await checkLogin(body.login, token); }
   catch (e) { return json({ error: (e as Error).message }, 401); }
+  if (body.action === 'login') return json({ ok: true, user });
 
   try {
     if (body.action === 'file') return await sendFile(user, body, token);
