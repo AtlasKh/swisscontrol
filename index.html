@@ -279,6 +279,30 @@ table.roster { border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .machine-card.m-idle .m-who { color: #8D9AA6; }
 .m-shift { padding: 10px 14px; font-size: 13.5px; }
 .m-state .m-sbtn { width: auto; padding: 10px 14px; margin: 0; white-space: nowrap; }
+.slot-grp { padding: 10px 12px; }
+.slot-gh { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px 8px; font-size: 14px; }
+.slot { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid #E6EBF0; margin-bottom: 6px; cursor: pointer; min-height: 44px; background: #fff; }
+.slot.off { background: #F6F8FA; border-style: dashed; }
+.slot.on { border-left: 4px solid #4A90E2; }
+.slot.dup { border-left-color: #E2A043; }
+.slot-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; font-size: 14px; color: #2B3A4A; background: #EEF2F6; border-radius: 8px; padding: 4px 7px; min-width: 42px; text-align: center; }
+.slot.off .slot-code { color: #9AA6B2; background: transparent; }
+.slot-body { flex: 1; min-width: 0; }
+.slot-name { font-weight: 700; font-size: 14px; }
+.slot-empty { color: #A3AEB9; font-size: 13px; font-weight: 600; }
+.slot-warn { color: #B9770E; font-size: 11px; font-weight: 700; }
+.slot-ofs { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #6B7C8C; }
+.slot-ofs.diff { color: #C0392B; font-weight: 800; }
+.slot.pick { border-color: #E28743; border-style: solid; }
+.slot.pick.off .slot-empty { color: #E28743; }
+.slot.src { background: #FFF4EA; border-color: #E28743; }
+.slot-move { display: flex; gap: 10px; align-items: center; background: #FFF4EA; border: 1px solid #F3C9A3; position: sticky; top: 6px; z-index: 5; }
+.slot-move .action-button { width: auto; margin: 0; padding: 10px 14px; }
+.tp-list { max-height: 34vh; overflow: auto; border: 1px solid #E6EBF0; border-radius: 12px; margin-bottom: 10px; }
+.tp-i { padding: 8px 10px; border-bottom: 1px solid #EEF2F6; cursor: pointer; font-size: 14px; }
+.tp-i.on { background: #EAF3FD; }
+.action-button.red { background: #C0392B; color: #fff; }
+.action-button.secondary.red { background: #FBEDEB; color: #C0392B; }
 .tl-bar input { width: 100%; margin-bottom: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid #DCE3EB; font-size: 16px; font-weight: 600; background: #F8FAFC; color: #2B3A4A; outline: none; }
 .tl-bar input:focus { border-color: #4A90E2; background: #fff; }
 .tl-bar .seg-i { font-size: 12px; }
@@ -820,8 +844,8 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.29';
-const APP_DATE = '15.12.2026';
+const APP_VERSION = '1.30';
+const APP_DATE = '18.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
 
@@ -1186,8 +1210,8 @@ function viewMachine() {
   ${myRole() !== 'qc' ? forecastHtml(m) : ''}
   <div class="menu-grid">
     ${[
-      ['tools', '🔧', 'Инструменты', toolsCnt + ' шт'],
-      ['changes', '🔄', 'Замены', m.changes.length + ' записей'],
+      ['tools', '🔧', 'Инструменты', (() => { const g = slotsOf(m), a = g.reduce((x, y) => x + y.codes.length, 0); return toolsCnt + ' из ' + a + ' гнёзд'; })()],
+      ['changes', '🔄', 'Замены и наладка', m.changes.length + ' записей'],
       ['program', '💾', 'Программа', esc(m.program.name || 'не задана')],
       ['drawing', '📐', 'Чертёж', (m.drawing || m.hasDrawing) ? 'загружен' : 'нет'],
       ['calendar', '📅', 'Календарь смен', 'кто и сколько'],
@@ -1198,14 +1222,33 @@ function viewMachine() {
 }
 
 function viewTools() {
-  const m = curM();
-  const rows = m.tools.map(t => `<div class="tool-row">
-    <div><span class="tool-id">${esc(t.code)}</span><span class="tool-name">${esc(t.name)}</span><div class="tool-spec">${esc(t.spec)}</div></div>
-    <div class="row-actions">${can('produce') ? `<button class="mini-btn" data-act="toolChange" data-id="${t.id}">Замена</button>` : ''}${can('setup') ? `<button class="mini-btn" data-act="toolEdit" data-id="${t.id}">✎</button>` : ''}</div>
-  </div>`).join('');
-  return header('Инструменты', 'Станок №' + m.num, true) +
-    `<div class="ui-card"><div class="tool-list">${rows || '<div class="empty">Инструментов нет</div>'}</div>
-    ${can('setup') ? '<button class="action-button mt" data-act="toolAdd">+ Добавить инструмент</button>' : can('produce') ? '<div class="muted mt">Заменили инструмент? Нажмите «Замена» рядом с ним и укажите причину.</div>' : ''}</div>`;
+  const m = curM(), groups = slotsOf(m), by = toolsByCode(m);
+  const mv = ui.tmove && m.tools.find(t => t.id === ui.tmove);
+  const all = groups.reduce((a, g) => a + g.codes.length, 0), busy = groups.reduce((a, g) => a + g.codes.filter(c => by[c]).length, 0);
+  const act = can('setup') || can('produce');
+  const slot = (c, t, dup) => {
+    const n = slotNo(c), o = t && t.ofs ? +t.ofs : n;
+    return `<div class="slot ${t ? 'on' : 'off'} ${mv ? (mv === t ? 'src' : 'pick') : ''} ${dup ? 'dup' : ''}" ${act || mv ? `data-act="slotTap" data-c="${c}" ${t ? `data-id="${t.id}"` : ''}` : ''}>
+      <span class="slot-code">${c}</span>
+      <div class="slot-body">${t ? `<div class="slot-name">${esc(t.name || '—')}${dup ? ' <span class="slot-warn">⚠ две записи на позиции</span>' : ''}</div>${t.spec ? `<div class="tool-spec">${esc(t.spec)}</div>` : ''}`
+        : `<div class="slot-empty">${mv ? 'сюда' : can('setup') ? '＋ поставить' : 'пусто'}</div>`}</div>
+      ${t ? `<span class="slot-ofs ${o !== n ? 'diff' : ''}" title="Номер корректора">T${pad(n)}${pad(o)}</span>` : ''}
+    </div>`;
+  };
+  const grp = g => {
+    const used = g.codes.filter(c => by[c]).length;
+    return `<div class="ui-card slot-grp"><div class="slot-gh"><b>${esc(g.name)}</b><span class="muted">${used} из ${g.codes.length}</span></div>
+      ${g.codes.map(c => (by[c] || [null]).map((t, i) => slot(c, t, i > 0)).join('')).join('')}</div>`;
+  };
+  const banner = mv ? `<div class="ui-card slot-move"><div><b>↔️ Переставляем ${esc(mv.code)} · ${esc(mv.name)}</b><div class="muted">Нажмите на новое гнездо. Если оно занято — инструменты поменяются местами.</div></div>
+      <button class="action-button secondary" data-act="slotMoveCancel">Отмена</button></div>` : '';
+  return header('Инструменты', `Станок №${esc(String(fleetNo(m) || m.num))} · занято ${busy} из ${all}`, true) + banner +
+    groups.map(grp).join('') +
+    (can('setup') ? `<div class="row">
+        <button class="action-button secondary" data-act="slotTpl">⚙️ Шаблон позиций</button>
+        ${m.tools.length ? '<button class="action-button secondary" style="color:#C0392B" data-act="toolRemoveAll">⏏ Снять всё</button>' : ''}
+      </div>` : '') +
+    `<div class="muted mt">${can('setup') ? 'Нажмите на гнездо: пустое — поставить инструмент из базы; занятое — замена, перестановка, изменение или «Снять». ' : can('produce') ? 'Заменили пластину или сверло? Нажмите на гнездо → «Замена». ' : ''}Справа — номер для программы: T0505 = позиция 05, корректор 05. Всё снятое и поставленное пишется в журнал «Замены».</div>`;
 }
 
 const canEditChange = c => can('editOthers') || (can('produce') && c.who === user);
@@ -1213,11 +1256,11 @@ function viewChanges() {
   const m = curM();
   const items = m.changes.slice().reverse().map(c => `<div class="log-item">
     <div class="log-top"><span>${fmtDT(c.ts)}</span><span>👤 ${esc(c.who || '—')}${canEditChange(c) ? ` <button class="mini-btn" data-act="changeEdit" data-id="${c.id}">✎</button>` : ''}</span></div>
-    <div><span class="tool-id">${esc(c.code)}</span><b>${esc(c.tool)}</b> — ${esc(c.reason)}</div>
-    ${c.spec ? `<div class="muted">Установлено: ${esc(c.spec)}</div>` : ''}
+    <div>${/^Снят/.test(c.reason || '') ? '⏏ ' : /^Установлен/.test(c.reason || '') ? '＋ ' : /^Перестановка/.test(c.reason || '') ? '↔️ ' : '🔁 '}<span class="tool-id">${esc(c.code)}</span><b>${esc(c.tool)}</b> — ${esc(c.reason)}</div>
+    ${c.spec ? `<div class="muted">${/^(Снят|Установлен|Перестановка)/.test(c.reason || '') ? 'Пластина / размер' : 'Установлено'}: ${esc(c.spec)}</div>` : ''}
     ${c.comment ? `<div class="muted">${esc(c.comment)}</div>` : ''}
   </div>`).join('');
-  return header('Замены инструмента', 'Станок №' + m.num, true) +
+  return header('Замены и наладка', 'Станок №' + m.num, true) +
     `<div class="ui-card">${items || '<div class="empty">Замен пока не было. Нажмите «Замена» в списке инструментов.</div>'}</div>`;
 }
 
@@ -1423,7 +1466,7 @@ function applyMachine(m, o) {
 const REASONS = ['Износ', 'Поломка', 'Смена партии', 'Профилактика', 'Другое'];
 
 const Actions = {
-  open(d) { ui.mid = d.id; ui.view = 'machine'; render(); },
+  open(d) { ui.mid = d.id; ui.view = 'machine'; ui.tmove = null; render(); },
   back() {
     if (ui.tab === 'threads') return thrBack();
     if (ui.tab === 'schedule') { ui.sched.view = 'grid'; ui.sched.scrollToday = true; return render(); }
@@ -1488,12 +1531,16 @@ const Actions = {
   },
   toolEdit(d) {
     const m = curM(), t = m.tools.find(x => x.id === d.id);
-    modal('Инструмент', [
-      { k: 'code', label: 'Позиция', value: t.code },
+    const n = slotNo(tKey(t.code));
+    modal(tKey(t.code) + ' · инструмент', [
       { k: 'name', label: 'Название', value: t.name, list: tlNames() },
-      { k: 'spec', label: 'Пластина / размер', value: t.spec, list: tlSpecs() }
-    ], o => { Object.assign(t, o); toolsScan(); save(); rerender(); },
-      () => { m.tools = m.tools.filter(x => x.id !== t.id); save(); rerender(); });
+      { k: 'spec', label: 'Пластина / размер', value: t.spec, list: tlSpecs() },
+      { k: 'ofs', label: 'Номер корректора', value: t.ofs || '', ph: n + ' — как позиция' }
+    ], o => {
+      const ofs = (o.ofs.match(/\d+/) || [''])[0];
+      t.name = o.name; t.spec = o.spec; t.ofs = ofs && +ofs !== n ? String(+ofs) : '';
+      toolsScan(); save(); rerender();
+    });
   },
   toolChange(d) {
     if (!user) return Actions.setName();
@@ -3301,7 +3348,10 @@ function fleetCheck() {
       const m = newMachine(String(n), model); m.id = 'fleet' + n; m.state = 'idle';
       db.machines.push(m); ch++; continue;
     }
-    same.forEach(m => { if (m.model !== model) { m.model = model; ch++; } if (String(m.num) !== String(n)) { m.num = String(n); ch++; } });
+    same.forEach(m => {
+      if (m.model !== model) { m.model = model; ch++; } if (String(m.num) !== String(n)) { m.num = String(n); ch++; }
+      (m.tools || []).forEach(t => { const k = tKey(t.code); if (k && /^T\d\d$/.test(k) && t.code !== k) { t.code = k; ch++; } });
+    });
   }
   if (ch) { save(); if (ui.tab === 'machines' && ui.view === 'list') rerender(); }
 }
@@ -3364,7 +3414,7 @@ function tlSeen(onlyMachines) {
   for (const m of db.machines) for (const t of m.tools || []) out.push({ name: t.name, spec: t.spec });
   if (onlyMachines) return out.filter(x => String(x.name || '').trim());
   for (const b of Object.values(db.batches)) for (const t of ((b.data || {}).tools || [])) out.push({ name: t.name, spec: t.spec });
-  for (const m of db.machines) for (const c of m.changes || []) out.push({ name: c.tool, spec: c.spec });
+  for (const m of db.machines) for (const c of m.changes || []) if (c.code !== 'все') out.push({ name: c.tool, spec: c.spec });
   return out.filter(x => String(x.name || '').trim());
 }
 const tlNames = () => [...new Set(Object.values(db.tools).map(t => t.name).concat(db.machines.flatMap(m => (m.tools || []).map(t => t.name))).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
@@ -3372,7 +3422,7 @@ const tlSpecs = () => [...new Set(Object.values(db.tools).map(t => t.spec).conca
 const tlWhere = tl => db.machines.flatMap(m => (m.tools || []).filter(t => tlId(t.name, t.spec) === tl.id).map(t => ({ m, code: t.code })));
 function tlChanges(tl) {
   const n = tlNameKey(tl.name), out = [];
-  for (const m of db.machines) for (const c of m.changes || []) if (tlId(c.tool, c.spec) === tl.id || (!String(c.spec || '').trim() && tlNameKey(tlSplit(c.tool, '').name) === n)) out.push(c);
+  for (const m of db.machines) for (const c of m.changes || []) if (!SETUP_LOG.test(c.reason || '')) if (tlId(c.tool, c.spec) === tl.id || (!String(c.spec || '').trim() && tlNameKey(tlSplit(c.tool, '').name) === n)) out.push(c);
   return out.sort((a, b) => new Date(b.ts) - new Date(a.ts));
 }
 // список: из базы, а если базы ещё нет (не выполнен setup8.sql) — то, что стоит на станках
@@ -3457,6 +3507,152 @@ Object.assign(Actions, {
   }
 });
 needPerm('setup', ['tlAdd', 'tlEdit']);
+
+/* =====================================================================
+   КАРТА ПОЗИЦИЙ (ГНЁЗД) ИНСТРУМЕНТА СТАНКА
+   Шаблон по умолчанию — по паспорту модели и уже записанным позициям; у каждого станка его можно поправить.
+   Формат шаблона: одна строка = одна группа, «Название: T01-T06, T09».
+   ===================================================================== */
+const SLOT_TPL = {
+  'Sowin SZ386': 'Гребёнка — резцы: T01-T06\nПоперечные приводные: T11-T16\nТорцевые (главный шпиндель): T21-T27\nПротивошпиндель: T31-T38',
+  'Sowin SZ-255E2': 'Гребёнка — резцы: T01-T06\nПоперечные приводные: T11-T14\nТорцевые (главный шпиндель): T21-T25\nПротивошпиндель: T31-T36',
+  'Tsugami S205A': 'Гребёнка — резцы: T01-T08\nФронтальный блок (сверлильные, приводные): T11-T18\nПротивошпиндель: T31-T36',
+  'Doosan Puma 2100LSY': 'Револьверная головка: T01-T12',
+  'Romi E320': 'Револьверная головка: T01-T12'
+};
+// «Т23» (русская Т), «t5», «T0303» → «T23», «T05», «T03»
+function tKey(c) {
+  const s0 = String(c || '').trim(), d = (/\d+/.exec(s0) || [''])[0];
+  if (!d) return s0.toUpperCase();
+  return 'T' + pad(d.length === 4 ? +d.slice(0, 2) : +d);
+}
+const slotNo = c => +((/\d+/.exec(c) || ['0'])[0]);
+function parseTpl(txt) {
+  const out = [];
+  for (const line0 of String(txt || '').split('\n')) {
+    const line = line0.trim(); if (!line) continue;
+    const i = line.lastIndexOf(':'), name = i > 0 ? line.slice(0, i).trim() : 'Позиции', body = i > 0 ? line.slice(i + 1) : line;
+    const codes = [];
+    for (const part of body.split(/[,;]/)) {
+      const r = /^\s*[TТtт]?\s*(\d{1,2})\s*(?:[-–—]\s*[TТtт]?\s*(\d{1,2}))?\s*$/.exec(part);
+      if (!r) continue;
+      const a = +r[1], b = r[2] ? +r[2] : a;
+      for (let k = Math.min(a, b); k <= Math.max(a, b) && codes.length < 99; k++) { const c = 'T' + pad(k); if (!codes.includes(c)) codes.push(c); }
+    }
+    if (codes.length) out.push({ name, codes });
+  }
+  return out;
+}
+const tplOf = m => m.slotTpl || SLOT_TPL[m.model] || (mKind(m) === 'lathe' ? 'Револьверная головка: T01-T12' : SLOT_TPL['Sowin SZ-255E2']);
+function slotsOf(m) {
+  const groups = parseTpl(tplOf(m)), known = new Set(groups.flatMap(g => g.codes));
+  const extra = [...new Set(m.tools.map(t => tKey(t.code)).filter(c => !known.has(c)))].sort((a, b) => slotNo(a) - slotNo(b));
+  if (extra.length) groups.push({ name: 'Позиции вне шаблона', codes: extra });
+  return groups;
+}
+function toolsByCode(m) { const by = {}; m.tools.forEach(t => { (by[tKey(t.code)] = by[tKey(t.code)] || []).push(t); }); return by; }
+const SETUP_LOG = /^(Снят|Установлен|Перестановка)/;
+function toolLog(m, t, reason, comment, code) {
+  m.changes.push({ id: uid(), ts: new Date().toISOString(), who: user, code: code || t.code, tool: t.name, reason, spec: t.spec || '', comment: comment || '' });
+}
+// окно выбора инструмента из базы для пустого гнезда
+function toolPicker(m, code) {
+  const w = document.createElement('div'); w.className = 'modal-bg';
+  const base = tlList().slice().sort((a, b) => (a.kind || '').localeCompare(b.kind || '', 'ru') || a.name.localeCompare(b.name, 'ru') || String(a.spec).localeCompare(String(b.spec), 'ru'));
+  const rows = q => {
+    q = tlNorm(q);
+    const list = base.filter(t => !q || (tlNorm(t.name) + ' ' + tlNorm(t.spec) + ' ' + tlNorm(t.kind)).includes(q));
+    return list.length ? list.map(t => { const wh = tlWhere(t); return `<div class="tp-i" data-tp="${t.id}"><div><b>${esc(t.name)}</b> ${t.spec ? `<span class="tool-spec" style="display:inline">${esc(t.spec)}</span>` : ''}</div>
+      <div class="muted">${esc(t.kind || '')}${wh.length ? ' · стоит: ' + wh.map(x => '№' + (fleetNo(x.m) || x.m.num) + ' ' + esc(x.code)).join(', ') : ''}</div></div>`; }).join('')
+      : '<div class="muted" style="padding:8px">В базе не нашлось — впишите ниже, он сам добавится в базу</div>';
+  };
+  w.innerHTML = `<div class="modal"><h3>Поставить в ${code} · станок №${esc(String(fleetNo(m) || m.num))}</h3>
+    <div class="input-group"><input id="tp-q" type="text" placeholder="Поиск в базе: название, пластина, Ø…" autocomplete="off"></div>
+    <div class="tp-list" id="tp-list">${rows('')}</div>
+    <div class="input-group"><label>Название</label><input name="name" type="text" list="dl-tpn" autocomplete="off"><datalist id="dl-tpn">${tlNames().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist></div>
+    <div class="input-group"><label>Пластина / размер</label><input name="spec" type="text" list="dl-tps" autocomplete="off"><datalist id="dl-tps">${tlSpecs().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist></div>
+    <div class="input-group"><label>Номер корректора</label><input name="ofs" type="text" inputmode="numeric" placeholder="${slotNo(code)} — как позиция"></div>
+    <div class="row"><button class="action-button secondary" data-m="x">Отмена</button><button class="action-button" data-m="ok">Поставить</button></div></div>`;
+  const q = w.querySelector('#tp-q'), L = w.querySelector('#tp-list'), nm = w.querySelector('[name="name"]'), sp = w.querySelector('[name="spec"]'), of = w.querySelector('[name="ofs"]');
+  q.addEventListener('input', () => { L.innerHTML = rows(q.value); });
+  w.addEventListener('click', e => {
+    const it = e.target.closest('[data-tp]');
+    if (it) { const t = base.find(x => x.id === it.dataset.tp); nm.value = t.name; sp.value = t.spec || ''; L.querySelectorAll('.tp-i').forEach(x => x.classList.toggle('on', x === it)); return; }
+    const b = e.target.closest('[data-m]');
+    if (e.target === w || (b && b.dataset.m === 'x')) return w.remove();
+    if (b && b.dataset.m === 'ok') {
+      const name = nm.value.trim(); if (!name) { alert('Выберите инструмент из списка или впишите название'); return; }
+      const ofs = (of.value.match(/\d+/) || [''])[0], t = { id: uid(), code, name, spec: sp.value.trim(), ofs: ofs && +ofs !== slotNo(code) ? String(+ofs) : '' };
+      m.tools.push(t); toolLog(m, t, 'Установлен'); toolsScan(); save(); w.remove(); rerender();
+    }
+  });
+  document.body.appendChild(w);
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  if (!touch) q.focus();
+}
+function toolMoveTo(m, t, code) {
+  const from = tKey(t.code); ui.tmove = null;
+  if (from === code) return rerender();
+  const other = m.tools.filter(x => x !== t && tKey(x.code) === code);
+  const fix = (x, a, b) => { if (x.ofs && +x.ofs === slotNo(a)) x.ofs = ''; x.code = b; };
+  fix(t, from, code); other.forEach(x => fix(x, code, from));
+  toolLog(m, t, 'Перестановка', `${from} → ${code}` + (other.length ? ` (обмен с ${other.map(x => x.name).join(', ')})` : ''), code);
+  save(); rerender();
+}
+Object.assign(Actions, {
+  slotTap(d) {
+    const m = curM(); if (!m) return;
+    if (ui.tmove) { const t = m.tools.find(x => x.id === ui.tmove); if (t && can('setup')) return toolMoveTo(m, t, d.c); ui.tmove = null; return rerender(); }
+    const t = d.id && m.tools.find(x => x.id === d.id);
+    if (!t) { if (can('setup')) { if (!user) return Actions.setName(); toolPicker(m, d.c); } return; }
+    const b = [];
+    if (can('produce')) b.push(['🔁 Замена (износ, поломка)', 'secondary', () => Actions.toolChange({ id: t.id })]);
+    if (can('setup')) b.push(
+      ['↔️ Переставить в другое гнездо', 'secondary', () => { ui.tmove = t.id; rerender(); }],
+      ['✎ Изменить (название, пластина, корректор)', 'secondary', () => Actions.toolEdit({ id: t.id })],
+      ['⏏ Снять', 'secondary red', () => Actions.toolRemove({ id: t.id })]);
+    if (!b.length) return;
+    b.push(['Отмена', '']);
+    choice(`${tKey(t.code)} · ${t.name}`, `${esc(t.spec || '')}${t.ofs ? ' · корректор ' + esc(t.ofs) : ''}`, b);
+  },
+  slotMoveCancel() { ui.tmove = null; rerender(); },
+  toolRemove(d) {
+    if (!user) return Actions.setName();
+    const m = curM(), t = m.tools.find(x => x.id === d.id); if (!t) return;
+    modal(`Снять ${tKey(t.code)} · ${t.name}`, [
+      { k: 'why', label: 'Почему снимаете', type: 'select', options: ['Переналадка', 'Износ', 'Поломка', 'Не нужен', 'Другое'], value: 'Переналадка' },
+      { k: 'comment', label: 'Комментарий', value: '' }
+    ], o => {
+      m.tools = m.tools.filter(x => x !== t); toolLog(m, t, 'Снят: ' + o.why, o.comment);
+      save(); rerender();
+    }, null, null, 'Снять');
+  },
+  toolRemoveAll() {
+    if (!user) return Actions.setName();
+    const m = curM(); if (!m.tools.length) return;
+    choice('Снять весь инструмент?', `Станок №${esc(String(fleetNo(m) || m.num))}: ${m.tools.length} шт. Все гнёзда станут пустыми, в журнал запишется одна строка со списком. Инструмент останется в базе.`, [
+      ['⏏ Да, снять всё (переналадка)', 'red', () => {
+        const list = m.tools.slice().sort((a, b) => slotNo(tKey(a.code)) - slotNo(tKey(b.code)));
+        m.changes.push({ id: uid(), ts: new Date().toISOString(), who: user, code: 'все', tool: `Вся наладка (${list.length} шт)`, reason: 'Снят: Переналадка', spec: '',
+          comment: list.map(t => tKey(t.code) + ' ' + t.name + (t.spec ? ' ' + t.spec : '')).join('; ') });
+        m.tools = []; ui.tmove = null; save(); rerender();
+      }], ['Отмена', '']]);
+  },
+  slotTpl() {
+    const m = curM();
+    modal('Шаблон позиций · станок №' + (fleetNo(m) || m.num), [
+      { k: 'tpl', label: 'Одна строка — одна группа: «Название: T01-T06, T09»', type: 'textarea', rows: 7, value: tplOf(m) }
+    ], o => {
+      const g = parseTpl(o.tpl); if (!g.length) { alert('Не понял ни одной строки. Пример: «Гребёнка: T01-T06»'); return false; }
+      m.slotTpl = o.tpl.trim() === (SLOT_TPL[m.model] || '') ? '' : o.tpl.trim(); save(); rerender();
+    }, null, w => {
+      const def = SLOT_TPL[m.model];
+      if (def) w.querySelector('.input-group').insertAdjacentHTML('afterend', `<button class="action-button secondary" data-tplreset style="margin-bottom:8px">↺ Вернуть по паспорту ${esc(m.model)}</button>`);
+      const r = w.querySelector('[data-tplreset]'); if (r) r.addEventListener('click', () => { w.querySelector('[name="tpl"]').value = def; });
+    });
+  }
+});
+needPerm('setup', ['slotMoveCancel', 'toolRemove', 'toolRemoveAll', 'slotTpl']);
 
 const TABS = [
   { k: 'machines', ico: '🏭', t: 'Станки' },
