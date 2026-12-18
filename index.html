@@ -390,6 +390,20 @@ table.roster { border-collapse: separate; border-spacing: 0; font-size: 13px; }
 
 .app-version { text-align: center; font-size: 11px; color: #9AA9B6; margin-top: 18px; padding-bottom: 6px; letter-spacing: .3px; }
 .modal-bg { position: fixed; inset: 0; background: rgba(30,40,50,.5); z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
+.cyc-in { display: flex; gap: 8px; } .cyc-in input { flex: 1; }
+.cyc-btn { border: 1px solid #DCE3EB; background: #F8FAFC; border-radius: 12px; font-size: 20px; padding: 0 12px; cursor: pointer; }
+.cyc-hint { font-size: 12.5px; color: #6B7C8C; margin-top: 4px; font-weight: 600; min-height: 15px; }
+.cyc-bg { z-index: 200; }
+.cyc-wheels { position: relative; display: flex; justify-content: center; gap: 6px; height: 200px; margin: 6px 0 10px; user-select: none; -webkit-user-select: none; }
+.cyc-band { position: absolute; left: 8px; right: 8px; top: 80px; height: 40px; background: #EEF2F6; border-radius: 10px; pointer-events: none; }
+.cyc-col { position: relative; display: flex; align-items: center; }
+.cyc-sc { position: relative; height: 200px; width: 64px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.cyc-sc::-webkit-scrollbar { display: none; }
+.cyc-it { height: 40px; line-height: 40px; text-align: center; scroll-snap-align: center; font-size: 22px; font-weight: 600; color: #9AA6B2; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cyc-it.on { color: #2B3A4A; font-weight: 800; font-size: 24px; }
+.cyc-u { font-size: 14px; font-weight: 700; color: #6B7C8C; width: 30px; position: relative; z-index: 1; }
+.cyc-res { text-align: center; font-weight: 700; color: #4A5660; margin-bottom: 10px; }
 .modal { background: #fff; width: 100%; max-width: 460px; border-radius: 24px 24px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto; }
 .modal h3 { font-size: 17px; color: #2B3A4A; margin-bottom: 14px; }
 .modal .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
@@ -414,6 +428,24 @@ const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isF
 const pad = n => String(n).padStart(2, '0');
 const isoDate = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const fmtDT = iso => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+/* время цикла: «1:20» = 80 сек, «24,5» = 24,5 сек, «1:02:05» = 3725 сек, «1м 20с» = 80 сек */
+function parseCycle(v) {
+  const t = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!t) return 0;
+  const ms = /^(\d+)\s*(?:м|мин|m)\.?\s*(?:(\d+(?:[.,]\d+)?)\s*(?:с|сек|s)?\.?)?$/.exec(t);
+  if (ms) return +ms[1] * 60 + (ms[2] ? +ms[2].replace(',', '.') : 0);
+  if (t.includes(':')) {
+    const parts = t.split(':').map(x => x.trim().replace(',', '.'));
+    if (parts.length > 3 || parts.some(x => !/^\d*(\.\d*)?$/.test(x))) return NaN;
+    return parts.reduce((a, x) => a * 60 + (+x || 0), 0);
+  }
+  const n = +t.replace(/\s*(с|сек|s)\.?$/, '').replace(',', '.');
+  return isFinite(n) ? n : NaN;
+}
+// 80 → «1:20», 24.5 → «0:24,5», 3725 → «62:05»
+const cycTxt = sec => { sec = Math.round(num(sec) * 10) / 10; if (!(sec > 0)) return ''; const mi = Math.floor(sec / 60), se = sec - mi * 60; return mi + ':' + (se < 10 ? '0' : '') + String(Math.round(se * 10) / 10).replace('.', ','); };
+// для показа: «1:20 (80 сек)» или «24,5 сек»
+const cycShow = sec => (num(sec) >= 60 ? cycTxt(sec) + ' (' + fmtNum(num(sec), 1) + ' сек)' : fmtNum(num(sec), 1) + ' сек');
 const fmtNum = (n, d = 2) => (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toString().replace('.', ',');
 
 /* ===================== ПОДКЛЮЧЕНИЕ К БАЗЕ (Supabase) =====================
@@ -844,7 +876,7 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.30';
+const APP_VERSION = '1.31';
 const APP_DATE = '18.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
@@ -968,6 +1000,7 @@ function modal(title, fields, onSave, onDelete, init, okLabel) {
     if (f.type === 'select') input = `<select name="${f.k}">${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (f.type === 'date') input = `<input name="${f.k}" type="date" value="${esc(v)}" ${f.min ? `min="${esc(f.min)}"` : ''}>`;
     else if (f.type === 'textarea') input = `<textarea name="${f.k}" rows="${f.rows || 4}">${esc(v)}</textarea>`;
+    else if (f.type === 'cycle') input = `<div class="cyc-in"><input name="${f.k}" type="text" value="${esc(v)}" placeholder="${esc(f.ph || '')}" autocomplete="off" data-cyc ${coarse() ? 'readonly' : ''}><button type="button" class="cyc-btn" data-cycwheel="${f.k}">🕓</button></div><div class="cyc-hint" data-cychint="${f.k}">${v ? esc(cycHint(v)) : ''}</div>`;
     else {
       const isNum = f.type === 'number', zero = isNum && String(v).trim() !== '' && num(v) === 0;   // 0 не подставляем — показываем подсказкой
       input = `<input name="${f.k}" type="text" ${isNum ? 'inputmode="decimal"' : ''} value="${zero ? '' : esc(v)}" placeholder="${esc(f.ph || (isNum ? '0' : ''))}" ${f.list ? `list="dl-${f.k}" autocomplete="off"` : ''}>` +
@@ -979,6 +1012,8 @@ function modal(title, fields, onSave, onDelete, init, okLabel) {
     <div class="row"><button class="action-button secondary" data-m="x">Отмена</button><button class="action-button" data-m="ok">${esc(okLabel || 'Сохранить')}</button></div>
     ${onDelete ? '<button class="action-button secondary mt" style="color:#C0392B" data-m="del">Удалить</button>' : ''}</div>`;
   w.addEventListener('click', e => {
+    const cw = e.target.closest('[data-cycwheel]') || (coarse() && e.target.closest('[data-cyc]'));
+    if (cw) { const inp = cw.matches('[data-cyc]') ? cw : w.querySelector(`[name="${cw.dataset.cycwheel}"]`); return cycWheel(inp); }
     const b = e.target.closest('[data-m]');
     if (e.target === w || (b && b.dataset.m === 'x')) return w.remove();
     if (!b) return;
@@ -989,6 +1024,7 @@ function modal(title, fields, onSave, onDelete, init, okLabel) {
       if (onSave(out) !== false) w.remove();
     }
   });
+  w.addEventListener('input', e => { if (e.target.matches('[data-cyc]')) { const h = w.querySelector(`[data-cychint="${e.target.name}"]`); if (h) h.textContent = cycHint(e.target.value); } });
   // числовое поле при касании выделяется целиком — новое значение заменяет старое, а не дописывается к нему
   w.addEventListener('focusin', e => {
     const el = e.target;
@@ -1009,6 +1045,55 @@ function selectOnFocus(el) {
   const v0 = el.value;
   setTimeout(() => { if (document.activeElement === el && el.value === v0) { try { el.setSelectionRange(0, el.value.length); } catch (er) {} } }, 0);
 }
+const coarse = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+function cycHint(v) {
+  const s0 = parseCycle(v);
+  if (!String(v).trim()) return '';
+  if (!isFinite(s0)) return '⚠ не понял — пример: 1:20 или 24,5';
+  return '= ' + fmtNum(s0, 1) + ' сек' + (s0 >= 60 ? ' (' + cycTxt(s0) + ')' : '');
+}
+/* «крутилка» как в будильнике iPhone: минуты · секунды · десятые */
+function cycWheel(inp) {
+  if (!inp) return;
+  const cur = parseCycle(inp.value), v = isFinite(cur) && cur > 0 ? cur : 0;
+  const H = 40, cols = [
+    { n: 60, val: Math.min(59, Math.floor(v / 60)), lbl: 'мин', f: i => String(i) },
+    { n: 60, val: Math.floor(v % 60), lbl: 'сек', f: i => pad(i) },
+    { n: 10, val: Math.round((v * 10) % 10) % 10, lbl: '', f: i => ',' + i }
+  ];
+  const w = document.createElement('div'); w.className = 'modal-bg cyc-bg';
+  w.innerHTML = `<div class="modal cyc-sheet"><h3>Время цикла</h3>
+    <div class="cyc-wheels"><div class="cyc-band"></div>
+      ${cols.map((c, ci) => `<div class="cyc-col"><div class="cyc-sc" data-col="${ci}">${'<div class="cyc-it"></div>'.repeat(2)}${Array.from({ length: c.n }, (_, i) => `<div class="cyc-it" data-i="${i}">${c.f(i)}</div>`).join('')}${'<div class="cyc-it"></div>'.repeat(2)}</div><span class="cyc-u">${c.lbl}</span></div>`).join('')}
+    </div>
+    <div class="cyc-res" id="cyc-res"></div>
+    <div class="row"><button class="action-button secondary" data-cw="x">Отмена</button><button class="action-button" data-cw="ok">Готово</button></div></div>`;
+  document.body.appendChild(w);
+  const sc = [...w.querySelectorAll('.cyc-sc')], idx = cols.map(c => c.val);
+  const total = () => idx[0] * 60 + idx[1] + idx[2] / 10;
+  const show = () => { w.querySelector('#cyc-res').textContent = total() > 0 ? '= ' + fmtNum(total(), 1) + ' сек' : 'не задано'; sc.forEach((el, ci) => el.querySelectorAll('.cyc-it[data-i]').forEach(x => x.classList.toggle('on', +x.dataset.i === idx[ci]))); };
+  sc.forEach((el, ci) => {
+    el.scrollTop = idx[ci] * H;
+    let tmr;
+    el.addEventListener('scroll', () => {
+      const i = Math.max(0, Math.min(cols[ci].n - 1, Math.round(el.scrollTop / H)));
+      if (i !== idx[ci]) { idx[ci] = i; show(); try { Telegram.WebApp.HapticFeedback.selectionChanged(); } catch (e) {} }
+      clearTimeout(tmr); tmr = setTimeout(() => { if (Math.abs(el.scrollTop - i * H) > 1) el.scrollTo({ top: i * H, behavior: 'smooth' }); }, 120);
+    });
+    el.addEventListener('click', e => { const it = e.target.closest('.cyc-it[data-i]'); if (it) el.scrollTo({ top: +it.dataset.i * H, behavior: 'smooth' }); });
+    // колесо мыши на компьютере — по одному значению
+    el.addEventListener('wheel', e => { e.preventDefault(); const i = Math.max(0, Math.min(cols[ci].n - 1, idx[ci] + Math.sign(e.deltaY))); el.scrollTo({ top: i * H, behavior: 'smooth' }); }, { passive: false });
+  });
+  show();
+  w.addEventListener('click', e => {
+    const b = e.target.closest('[data-cw]');
+    if (e.target === w || (b && b.dataset.cw === 'x')) return w.remove();
+    if (b && b.dataset.cw === 'ok') {
+      inp.value = cycTxt(total()); inp.dispatchEvent(new Event('input', { bubbles: true })); w.remove();
+    }
+  });
+}
+
 /* цанга Main по умолчанию = Ø прутка (пока её не изменили вручную) */
 function autoCollet(w) {
   const dia = w.querySelector('[name="dia"]'), cm = w.querySelector('[name="cm"]');
@@ -1161,7 +1246,7 @@ function forecastHtml(m) {
   }
   return `<div class="ui-card">${head}<div class="result-box" style="margin-top:0">${main}
     <div style="border-top:1px solid #F2CDAE;margin:8px 0 4px"></div>
-    ${line('Цикл на деталь', fmtNum(cyc) + ' сек · загрузка ' + fmtNum(eff * 100, 0) + '%')}
+    ${line('Цикл на деталь', cycShow(cyc) + ' · загрузка ' + fmtNum(eff * 100, 0) + '%')}
     ${line('Деталей в час', '≈ ' + fmtNum(perHour, 0))}
     ${line('☀️ День (' + hh(DAY_START) + '–' + hh(NIGHT_START) + ')', '≈ ' + fmtNum(perShift, 0) + ' шт')}
     ${line('🌙 Ночь (' + hh(NIGHT_START) + '–' + hh(DAY_START) + ')', '≈ ' + fmtNum(perShift, 0) + ' шт')}
@@ -1449,7 +1534,7 @@ function machineFields(m) {
     { k: 'cm', label: lathe ? 'Зажим главного шпинделя (кулачки / цанга)' : 'Цанга Main', value: m.collets.main },
     { k: 'cb', label: lathe ? (mKind(m) === 'lathe' && numOf(m) === 7 ? 'Зажим противошпинделя' : 'Задняя бабка / зажим') : 'Цанга Back', value: m.collets.back },
     { k: 'cutW', label: 'Ширина отрезного (мм)', type: 'number', value: m.cutW },
-    { k: 'cycle', label: 'Время цикла на 1 деталь (сек)', type: 'number', value: m.cycle || '', ph: 'например 24,5' },
+    { k: 'cycle', label: 'Время цикла на 1 деталь (мин:сек)', type: 'cycle', value: cycTxt(m.cycle), ph: 'например 1:20 или 24,5' },
     { k: 'eff', label: 'Загрузка станка, % (простои, смена прутка, наладка)', type: 'number', value: m.eff || 85 }
   ]);
 }
@@ -1459,7 +1544,7 @@ function applyMachine(m, o) {
   m.bar.dia = num(o.dia);
   m.collets = { main: o.cm || (num(o.dia) > 0 ? fP(num(o.dia)) : ''), back: o.cb };
   m.cutW = num(o.cutW);
-  m.cycle = Math.max(0, num(o.cycle));
+  const cy = parseCycle(o.cycle); m.cycle = isFinite(cy) ? Math.max(0, Math.round(cy * 10) / 10) : m.cycle;
   m.eff = Math.min(100, Math.max(1, num(o.eff) || 85));
 }
 
@@ -1497,6 +1582,7 @@ const Actions = {
     const busy = !!m.part.name || doneOf(m) > 0;
     const openSetup = title => modal(title, machineFields(m), o => {
       if (!o.partName) { alert('Введите название детали'); return false; }
+      if (!isFinite(parseCycle(o.cycle))) { alert('Не понял время цикла. Пишите так: 1:20 (минуты:секунды) или 24,5 (секунды)'); return false; }
       applyMachine(m, o);
       if (!m.batchStart) m.batchStart = batchFirstDay(m) || new Date().toISOString();
       save(); render();
@@ -5025,7 +5111,7 @@ function viewHistory() {
     const d = b.data, pct = num(d.qty) ? Math.min(100, num(d.done) / num(d.qty) * 100) : 0;
     return `<div class="ui-card machine-card" data-act="batchOpen" data-id="${b.id}">
       <div class="machine-top"><div><div class="card-title" style="margin-bottom:2px">${esc(d.name || 'Без названия')}</div>
-      <div class="muted">${dmy(d.start)} – ${dmy(d.end)}${d.cycle ? ' · цикл ' + fmtNum(num(d.cycle)) + ' сек' : ''}</div></div>
+      <div class="muted">${dmy(d.start)} – ${dmy(d.end)}${d.cycle ? ' · цикл ' + cycShow(d.cycle) : ''}</div></div>
       <div class="num-badge" style="background:#4A607A">${fmtNum(num(d.done), 0)}</div></div>
       <div class="progress-txt mt"><span>Сделано</span><span>${fmtNum(num(d.done), 0)} / ${fmtNum(num(d.qty), 0)} шт</span></div>
       <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:#4A607A"></div></div></div>`;
@@ -5079,7 +5165,7 @@ function viewBatch() {
       ${kv('Пруток', d.dia ? 'Ø' + esc(d.dia) + ' мм' : '—')}
       ${kv('Цанга Main / Back', esc((d.collets || {}).main || '—') + ' / ' + esc((d.collets || {}).back || '—'))}
       ${kv('Отрезной резец', fmtNum(num(d.cutW)) + ' мм')}
-      ${kv('Цикл на деталь', d.cycle ? fmtNum(num(d.cycle)) + ' сек' : '—')}
+      ${kv('Цикл на деталь', d.cycle ? cycShow(d.cycle) : '—')}
       ${kv('Загрузка станка', fmtNum(num(d.eff) || 85, 0) + '%')}
       ${kv('Пруток: длина / огарок / торец', fmtNum(num(bc.barLen)) + ' м / ' + fmtNum(num(bc.remnant), 0) + ' мм / ' + fmtNum(num(bc.face)) + ' мм')}
       ${kv('Расход на деталь', fmtNum(perPart) + ' мм')}
