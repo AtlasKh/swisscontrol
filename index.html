@@ -528,6 +528,76 @@ const fmtNum = (n, d = 2) => (Math.round(n * Math.pow(10, d)) / Math.pow(10, d))
    данные хранятся только на этом телефоне. */
 const SUPABASE_URL = 'https://rxjvsjpigsryxjrbfujr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_F0JlRlRMDnho42UH18YO5g_bEwxOpgS';
+/* ===================== ВХОД В БАЗУ (v1.38) =====================
+   Публичный ключ сам по себе больше ничего не открывает (setup9.sql + setup10.sql).
+   Приложение входит в Supabase анонимно, а функция notify, проверив подпись Telegram,
+   записывает в этот вход Telegram ID. По нему база пускает только одобренных сотрудников.
+   Вход хранится на устройстве и обновляется сам; запросы идут с его токеном. */
+const Auth = {
+  KEY: 'sc_auth', s: null, p: null, mode: null,
+  load() {
+    if (this.s) return this.s;
+    try { this.s = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { this.s = null; }
+    return this.s;
+  },
+  store(v) { this.s = v; try { if (v) localStorage.setItem(this.KEY, JSON.stringify(v)); else localStorage.removeItem(this.KEY); } catch (e) {} },
+  clear() { this.store(null); },
+  async gotrue(path, body) {
+    const r = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/auth/v1/' + path, {
+      method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = j.error_code === 'anonymous_provider_disabled'
+        ? 'в Supabase выключен анонимный вход (Authentication → Sign In / Providers → Allow anonymous sign-ins)'
+        : (j.msg || j.error_description || j.message || ('вход: ошибка ' + r.status));
+      const e = new Error(msg); e.status = r.status; e.anonOff = j.error_code === 'anonymous_provider_disabled'; throw e;
+    }
+    return j;
+  },
+  keep(j, tg) {
+    const exp = +j.expires_at || Math.floor(Date.now() / 1000) + (+j.expires_in || 3600);
+    this.store({ at: j.access_token, rt: j.refresh_token, exp, tg: tg == null ? null : tg });
+  },
+  async refresh() {
+    const s = this.load();
+    if (!s || !s.rt) throw Object.assign(new Error('нет входа'), { status: 400 });
+    const j = await this.gotrue('token?grant_type=refresh_token', { refresh_token: s.rt });
+    this.keep(j, s.tg);
+  },
+  async ensure() {
+    const ap = authPayload(), id = tgId();
+    if (!ap || id == null) return null;                                // нет Telegram — нет входа (браузер без входа)
+    if (this.mode == null) {                                           // база уже защищена (setup9.sql)? иначе работаем по-старому
+      try {
+        const r = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/app_meta?select=value&key=eq.schema', { headers: { apikey: SUPABASE_KEY } });
+        const rows = r.ok ? await r.json() : null;
+        this.mode = rows && rows[0] && +rows[0].value < 9 ? 'anon' : 'auth';
+      } catch (e) { return null; }                                     // нет сети — спросим в следующий раз
+    }
+    if (this.mode === 'anon') return null;
+    let s = this.load();
+    if (s && s.exp - 60 < Date.now() / 1000) {
+      try { await this.refresh(); } catch (e) { if (e.status && e.status < 500) this.clear(); else throw e; }
+      s = this.load();
+    }
+    if (!s) {                                                          // анонимный вход
+      let j;
+      try { j = await this.gotrue('signup', {}); }
+      catch (e) { if (e.anonOff) { this.mode = 'anon'; return null; } throw e; }   // анонимный вход выключен в Supabase — пока работаем по-старому
+      this.keep(j, null); s = this.load();
+    }
+    if (s.tg !== id) {                                                 // привязать вход к этому Telegram
+      const j = await fnCall(Object.assign({ action: 'bind', access_token: s.at }, ap));
+      if (!j.ok || Number(j.tg_id) !== Number(id)) throw new Error('обновите функцию notify до версии 1.26 (Edge Functions → notify → Code)');
+      await this.refresh();                                            // новый токен уже с Telegram ID
+      s = this.load(); s.tg = id; this.store(s);
+    }
+    return s.at;
+  },
+  // один запрос за раз: параллельные загрузки ждут один и тот же вход
+  token() { if (!this.p) this.p = this.ensure().finally(() => { this.p = null; }); return this.p; }
+};
 const CLOUD = !!(SUPABASE_URL && SUPABASE_KEY);
 
 /* ===================== ЛОКАЛЬНЫЙ КЭШ =====================
@@ -592,12 +662,18 @@ const SYNC_KEYS = ['m', 'e', 'c', 's', 'r', 'a', 'b', 'u', 'p', 'q', 'y', 't'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
-async function rest(path, opts = {}) {
+async function rest(path, opts = {}, retried) {
+  const tok = await Auth.token();
   const h = Object.assign({ apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, opts.headers || {});
-  if (SUPABASE_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPABASE_KEY; // старый (legacy) ключ
+  if (tok) h.Authorization = 'Bearer ' + tok;                                         // вход через Telegram
+  else if (SUPABASE_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPABASE_KEY; // старый (legacy) ключ
   const r = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/' + path, {
     method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined
   });
+  if (r.status === 401 && tok && !retried) {                    // токен истёк или вход удалён — войти заново и повторить
+    const s = Auth.load(); if (s) { s.exp = 0; Auth.store(s); }   // обновит вход один раз на все параллельные запросы
+    return rest(path, opts, true);
+  }
   const text = await r.text();
   if (!r.ok) throw new Error(r.status + ' ' + text.slice(0, 200));
   return text ? JSON.parse(text) : null;
@@ -822,7 +898,7 @@ async function syncPull(first) {
     }
   } else Sync.noAtt = true;
   if (!ms.length && !ss.length && first) {         // сервер пуст: первый админ загружает то, что есть на телефоне
-    if (can('setup')) {
+    if (can('setup') && isOwner()) {                // только владелец: пустой ответ может значить «нет доступа», а не «пусто»
       Sync.ready = true;
       for (const m of db.machines) if (m.drawing) { m.hasDrawing = true; m.drawingV = m.drawingV || Date.now(); }
       await syncPush();
@@ -903,6 +979,7 @@ async function syncTick(force) {
 }
 
 Sync.boot = async function () {
+  if (!hasAuth()) { Sync.ready = false; Sync.error = null; render(); return; }   // сначала вход через Telegram
   try {
     await syncPull(true);
     Sync.ready = true; Sync.error = null; Sync.online = true;
@@ -950,8 +1027,8 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.37';
-const APP_DATE = '18.12.2026';
+const APP_VERSION = '1.38';
+const APP_DATE = '19.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
 
@@ -1012,8 +1089,8 @@ let user = getUser();
    manager  — руководство: станки (параметры, счётчики, пруток, прогноз), график и явка; без резьб/допусков
    qc       — ОТК: параметры деталей, чертежи, история, резьбы, допуски — только просмотр
    При первом входе человек подаёт заявку, админ принимает её и назначает роль.
-   ВАЖНО: проверка прав работает в интерфейсе. Для настоящей защиты права нужно
-   проверять на сервере по подписи Telegram (initData) — следующий этап. */
+   С v1.38 база сама пускает только одобренных (вход через Telegram, setup9.sql/setup10.sql).
+   Кто что может менять внутри приложения, по-прежнему проверяет интерфейс. */
 const ADMIN_IDS = [381731875];   // полный доступ — только владелец
 const tgId = () => { const u = tgUser(); return u ? u.id : null; };
 const isOwner = () => tgId() !== null && ADMIN_IDS.includes(tgId());
@@ -3976,12 +4053,13 @@ window.onTgLogin = async function (u) {
     await fnCall({ action: 'login', login: u });
     localStorage.setItem(TGL_KEY, JSON.stringify(u));
     user = getUser(); render();
+    if (Sync.enabled && !Sync.ready) Sync.boot();                  // данные цеха — только после входа
   } catch (e) { loginMsg('Вход не удался: ' + e.message, 'err'); }
 };
 Object.assign(Actions, {
   tgLogout() {
     choice('Выйти?', 'На этом компьютере нужно будет снова войти через Telegram.', [
-      ['Выйти из аккаунта', 'red', () => { try { localStorage.removeItem(TGL_KEY); } catch (e) {} user = getUser(); ui.usersOpen = false; render(); }],
+      ['Выйти из аккаунта', 'red', () => { try { localStorage.removeItem(TGL_KEY); } catch (e) {} Auth.clear(); user = getUser(); ui.usersOpen = false; render(); }],
       ['Отмена', '']]);
   }
 });

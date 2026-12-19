@@ -1,6 +1,6 @@
 // ============================================================
 // SwissControl: уведомления о графике, запросы на смены (в т.ч. пачкой дней), файлы программ в Telegram,
-// вход с компьютера через Telegram Login Widget (версия 1.25)
+// вход с компьютера через Telegram Login Widget, привязка входа в базу к Telegram (версия 1.26)
 // Supabase → Edge Functions → Deploy a new function → Via Editor.
 // Имя функции: notify. Вставьте ВЕСЬ этот текст вместо примера и нажмите Deploy.
 // Нужен секрет TELEGRAM_BOT_TOKEN (Edge Functions → Secrets).
@@ -69,11 +69,28 @@ async function botName(token: string) {
 }
 
 // ---------- база ----------
-async function db(path: string) {
-  const key = env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_ANON_KEY');
+// серверный ключ: новый (SUPABASE_SECRET_KEYS) или старый (SUPABASE_SERVICE_ROLE_KEY); оба Supabase задаёт сам.
+// Публичный ключ здесь не годится: после защиты базы он ничего не видит.
+function secretKey() {
+  try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); if (k && k.default) return String(k.default); } catch (_) { /* старый формат */ }
+  const k = env('SUPABASE_SERVICE_ROLE_KEY');
+  if (!k) throw new Error('у функции нет серверного ключа Supabase');
+  return k;
+}
+const base = () => env('SUPABASE_URL').replace(/\/+$/, '');
+function srvHeaders(): Record<string, string> {
+  const key = secretKey();
   const h: Record<string, string> = { apikey: key };
   if (key.startsWith('eyJ')) h.Authorization = 'Bearer ' + key;
-  const r = await fetch(env('SUPABASE_URL').replace(/\/+$/, '') + '/rest/v1/' + path, { headers: h });
+  return h;
+}
+async function db(path: string) {
+  let h: Record<string, string>;
+  try { h = srvHeaders(); } catch (e) {                // нет серверного ключа — как раньше, публичным (работает до setup10.sql)
+    const k = env('SUPABASE_ANON_KEY'); if (!k) throw e;
+    h = { apikey: k }; if (k.startsWith('eyJ')) h.Authorization = 'Bearer ' + k;
+  }
+  const r = await fetch(base() + '/rest/v1/' + path, { headers: h });
   if (!r.ok) throw new Error('база: ' + r.status + ' ' + (await r.text()).slice(0, 150));
   return await r.json();
 }
@@ -224,6 +241,25 @@ async function sendFile(user: { id: number }, body: any, token: string): Promise
   return json({ ok: true });
 }
 
+// ---------- привязка входа в базу к Telegram ----------
+// Приложение входит в Supabase анонимно и присылает сюда свой токен вместе с подписью Telegram.
+// Мы проверили подпись, теперь записываем Telegram ID в app_metadata этого входа.
+// app_metadata меняет только сервер, поэтому база может доверять этой записи (setup9.sql).
+async function bind(user: { id: number }, body: any): Promise<Response> {
+  const token = String(body.access_token || '');
+  if (!/^[A-Za-z0-9._-]{20,4096}$/.test(token)) return json({ error: 'нет токена входа' }, 400);
+  const me = await fetch(base() + '/auth/v1/user', { headers: { apikey: secretKey(), Authorization: 'Bearer ' + token } });
+  if (!me.ok) return json({ error: 'вход в базу недействителен — откройте приложение заново' }, 401);
+  const au = await me.json().catch(() => ({}));
+  if (!au || !au.id || !SAFE_ID.test(String(au.id))) return json({ error: 'вход в базу недействителен' }, 401);
+  const r = await fetch(base() + '/auth/v1/admin/users/' + au.id, {
+    method: 'PUT', headers: { ...srvHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ app_metadata: { tg_id: Number(user.id) } })
+  });
+  if (!r.ok) return json({ error: 'не удалось привязать вход: ' + r.status + ' ' + (await r.text()).slice(0, 150) }, 502);
+  return json({ ok: true, tg_id: Number(user.id) });
+}
+
 // ---------- обработчик ----------
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -242,6 +278,7 @@ export async function handler(req: Request): Promise<Response> {
   if (body.action === 'login') return json({ ok: true, user });
 
   try {
+    if (body.action === 'bind') return await bind(user, body);
     if (body.action === 'file') return await sendFile(user, body, token);
     if (body.action === 'request') return await sendRequest(user, body, token);
     if (body.action === 'reply') return await sendReply(user, body, token);
