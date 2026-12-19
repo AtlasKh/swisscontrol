@@ -1,6 +1,6 @@
 // ============================================================
 // SwissControl: уведомления о графике, запросы на смены (в т.ч. пачкой дней), файлы программ в Telegram,
-// вход с компьютера через Telegram Login Widget, привязка входа в базу к Telegram (версия 1.26)
+// вход с компьютера через Telegram Login Widget или по PIN-коду, привязка входа в базу к Telegram (версия 1.27)
 // Supabase → Edge Functions → Deploy a new function → Via Editor.
 // Имя функции: notify. Вставьте ВЕСЬ этот текст вместо примера и нажмите Deploy.
 // Нужен секрет TELEGRAM_BOT_TOKEN (Edge Functions → Secrets).
@@ -13,6 +13,8 @@ const FILE_ROLES = ['setter', 'operator', 'qc', 'manager'];   // кто може
 const APP_URL_DEFAULT = 'https://atlaskh.github.io/swisscontrol/?open=schedule';   // сразу на вкладку «График»
 const MAX_AGE_SEC = 7 * 24 * 3600;                  // подпись Telegram действует не дольше недели
 const LOGIN_MAX_AGE_SEC = 30 * 24 * 3600;           // вход в браузере (Login Widget) — 30 дней
+const PIN_RE = /^\d{4,8}$/, PIN_TRIES = 5, PIN_LOCK_MIN = 15;   // PIN 4–8 цифр; после 5 ошибок — пауза 15 минут
+const SESSION_SEC = 30 * 24 * 3600;                 // вход по PIN держится 30 дней
 const DAY_START = 6, NIGHT_START = 18;
 
 const env = (k: string): string => ((globalThis as any).Deno ? (globalThis as any).Deno.env.get(k) : (globalThis as any).process.env[k]) || '';
@@ -93,6 +95,60 @@ async function db(path: string) {
   const r = await fetch(base() + '/rest/v1/' + path, { headers: h });
   if (!r.ok) throw new Error('база: ' + r.status + ' ' + (await r.text()).slice(0, 150));
   return await r.json();
+}
+
+async function dbWrite(method: string, path: string, body?: unknown) {
+  const r = await fetch(base() + '/rest/v1/' + path, { method, headers: { ...srvHeaders(), 'Content-Type': 'application/json', Prefer: 'return=minimal,resolution=merge-duplicates' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error('база: ' + r.status + ' ' + (await r.text()).slice(0, 150));
+}
+
+// ---------- вход по PIN-коду (PIN задаёт админ; хранится только отпечаток HMAC в закрытой таблице user_pins) ----------
+const pinHash = async (id: string, pin: string, token: string) => hex(await hmac(enc.encode(token), 'pin|' + id + '|' + pin));
+const sessSig = async (id: string, exp: number, ph: string, token: string) => hex(await hmac(enc.encode(token), 'sess|' + id + '|' + exp + '|' + ph));
+async function account(id: string) {
+  if (Number(id) === OWNER_ID) { const u = await db('users?select=name&id=eq.' + encodeURIComponent(id)); return { ok: true, name: (u[0] && u[0].name) || 'Админ' }; }
+  const u = await db('users?select=name,role&id=eq.' + encodeURIComponent(id));
+  return { ok: !!u.length && !['pending', 'blocked'].includes(u[0].role), name: u.length ? u[0].name : '' };
+}
+async function pinLogin(body: any, token: string): Promise<Response> {
+  const id = String(body.id || ''), pin = String(body.pin || '');
+  if (!SAFE_ID.test(id) || !PIN_RE.test(pin)) return json({ error: 'неверный PIN' }, 401);
+  const row = (await db('user_pins?select=*&id=eq.' + encodeURIComponent(id)))[0];
+  if (!row) return json({ error: 'неверный PIN' }, 401);
+  const now = Date.now();
+  if (row.locked_until && new Date(row.locked_until).getTime() > now)
+    return json({ error: 'слишком много ошибок — попробуйте через ' + Math.ceil((new Date(row.locked_until).getTime() - now) / 60000) + ' мин' }, 429);
+  const ph = await pinHash(id, pin, token);
+  if (ph !== row.pin_hash) {
+    const fails = (row.fails || 0) + 1, lock = fails >= PIN_TRIES;
+    await dbWrite('PATCH', 'user_pins?id=eq.' + encodeURIComponent(id), { fails: lock ? 0 : fails, locked_until: lock ? new Date(now + PIN_LOCK_MIN * 60000).toISOString() : null });
+    return json({ error: lock ? 'неверный PIN — вход закрыт на ' + PIN_LOCK_MIN + ' минут' : 'неверный PIN (осталось попыток: ' + (PIN_TRIES - fails) + ')' }, 401);
+  }
+  const acc = await account(id);
+  if (!acc.ok) return json({ error: 'нет доступа — обратитесь к админу' }, 403);
+  if (row.fails || row.locked_until) await dbWrite('PATCH', 'user_pins?id=eq.' + encodeURIComponent(id), { fails: 0, locked_until: null });
+  const exp = Math.floor(now / 1000) + SESSION_SEC;
+  return json({ session: { id, exp, sig: await sessSig(id, exp, ph, token) }, name: acc.name });
+}
+async function checkSession(sess: any, token: string) {
+  const id = String((sess && sess.id) || ''), exp = Number(sess && sess.exp);
+  if (!SAFE_ID.test(id) || !(exp > Date.now() / 1000)) throw new Error('вход по PIN устарел — войдите заново');
+  const row = (await db('user_pins?select=pin_hash&id=eq.' + encodeURIComponent(id)))[0];
+  if (!row || (await sessSig(id, exp, row.pin_hash, token)) !== String(sess.sig)) throw new Error('PIN изменён или сброшен — войдите заново');
+  const acc = await account(id);
+  if (!acc.ok) throw new Error('нет доступа — обратитесь к админу');
+  return { id: Number(id), first_name: acc.name };
+}
+async function pinAdmin(user: { id: number }, body: any, token: string): Promise<Response> {
+  if (Number(user.id) !== OWNER_ID) return json({ error: 'PIN-коды задаёт только админ' }, 403);
+  if (body.action === 'pin_list') return json({ pins: await db('user_pins?select=id,updated_at,locked_until') });
+  const id = String(body.target || '');
+  if (!SAFE_ID.test(id)) return json({ error: 'неверный пользователь' }, 400);
+  if (body.pin == null || body.pin === '') { await dbWrite('DELETE', 'user_pins?id=eq.' + encodeURIComponent(id)); return json({ ok: true, removed: true }); }
+  const pin = String(body.pin);
+  if (!PIN_RE.test(pin)) return json({ error: 'PIN — от 4 до 8 цифр' }, 400);
+  await dbWrite('POST', 'user_pins?on_conflict=id', { id, pin_hash: await pinHash(id, pin, token), fails: 0, locked_until: null, updated_at: new Date().toISOString() });
+  return json({ ok: true });
 }
 
 // ---------- текст сообщения ----------
@@ -272,13 +328,34 @@ export async function handler(req: Request): Promise<Response> {
   // имя бота для кнопки «Войти через Telegram» (без входа: это не секрет)
   if (body.action === 'bot') { try { return json({ username: await botName(token) }); } catch (e) { return json({ error: (e as Error).message }, 502); } }
 
+  // кого показать на экране входа по PIN: только тех, кому админ задал PIN (имена, без кодов)
+  if (body.action === 'pin_people') {
+    try {
+      const ids = (await db('user_pins?select=id')).map((p: any) => String(p.id)).filter((i: string) => SAFE_ID.test(i));
+      if (!ids.length) return json({ people: [] });
+      const us = await db('users?select=id,name,role&id=in.(' + ids.join(',') + ')');
+      const people = ids.map((id: string) => {
+        const u = us.find((x: any) => String(x.id) === id);
+        if (Number(id) === OWNER_ID) return { id, name: (u && u.name) || 'Админ' };
+        return u && !['pending', 'blocked'].includes(u.role) ? { id, name: u.name } : null;
+      }).filter(Boolean);
+      return json({ people });
+    } catch (e) { return json({ error: (e as Error).message }, 500); }
+  }
+  // вход по PIN-коду
+  if (body.action === 'pin_login') { try { return await pinLogin(body, token); } catch (e) { return json({ error: (e as Error).message }, 500); } }
+
   let user;
-  try { user = body.initData ? await checkInitData(String(body.initData), token) : await checkLogin(body.login, token); }
-  catch (e) { return json({ error: (e as Error).message }, 401); }
-  if (body.action === 'login') return json({ ok: true, user });
+  try {
+    user = body.initData ? await checkInitData(String(body.initData), token)
+      : body.session ? await checkSession(body.session, token)
+      : await checkLogin(body.login, token);
+  } catch (e) { return json({ error: (e as Error).message }, 401); }
+  if (body.action === 'login' || body.action === 'whoami') return json({ ok: true, user });
 
   try {
     if (body.action === 'bind') return await bind(user, body);
+    if (body.action === 'pin_set' || body.action === 'pin_list') return await pinAdmin(user, body, token);
     if (body.action === 'file') return await sendFile(user, body, token);
     if (body.action === 'request') return await sendRequest(user, body, token);
     if (body.action === 'reply') return await sendReply(user, body, token);
