@@ -483,6 +483,34 @@ body { padding-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-s
 .user-btns { display: flex; gap: 6px; align-items: center; }
 .pin-btn { background: #EEF2F6; color: #4A5660; border: 1px solid #DCE3EB; border-radius: 10px; padding: 5px 9px; font-weight: 700; cursor: pointer; }
 .pin-btn.on { background: #EAF6EE; color: #1E7B34; border-color: #BFE3CB; }
+
+/* ===== справочник пластин ===== */
+.ins-svg { flex-shrink: 0; display: block; }
+.ins-iso { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; font-size: 15px; color: #1F2D3A; letter-spacing: .2px; }
+.ins-iso.big { font-size: 22px; }
+.mat-b { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 8px; padding: 2px 7px; vertical-align: 2px; }
+.ins-row, .ins-card-h, .ins-sel-in, .ins-info-h { display: flex; align-items: center; gap: 10px; }
+.ins-row { padding: 8px 10px; border-bottom: 1px solid rgba(160,175,190,.25); cursor: pointer; }
+.ins-row.on { background: rgba(74,144,226,.12); }
+.ins-row-t { flex: 1; min-width: 0; }
+.ins-list { max-height: 52vh; overflow: auto; border: 1px solid rgba(160,175,190,.35); border-radius: 12px; margin: 8px 0 12px; background: rgba(255,255,255,.55); }
+.ins-i { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #C9D6E2; background: #fff; color: #2F6FD6; font: italic 800 15px Georgia, serif; cursor: pointer; flex-shrink: 0; }
+.ins-clr { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #E8C8C3; background: #fff; color: #C0392B; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.ins-sel { border: 1px dashed #B5C3D1; border-radius: 12px; padding: 8px 10px; cursor: pointer; background: rgba(255,255,255,.6); }
+.ins-sel-empty { color: #2F6FD6; font-weight: 700; padding: 6px 2px; }
+.ins-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip { font-size: 12.5px; font-weight: 700; padding: 6px 10px; border-radius: 14px; background: rgba(238,242,246,.85); color: #4A5660; cursor: pointer; border: 1px solid transparent; }
+.chip.on { background: #2B3A4A; color: #fff; }
+.chip-sep { width: 1px; background: #D5DDE5; margin: 0 2px; }
+.ins-card { padding: 12px 14px; cursor: pointer; }
+.ins-dec { display: grid; gap: 4px; margin: 10px 0; }
+.ins-dec-r { display: grid; grid-template-columns: 54px 1fr; gap: 8px; font-size: 13.5px; align-items: baseline; }
+.ins-dec-r b { font-family: ui-monospace, Menlo, Consolas, monospace; color: #2F6FD6; }
+.ins-prev { margin-top: 10px; }
+.ins-legacy { background: rgba(255,244,230,.7); border-color: rgba(243,201,163,.9); }
+.ins-top { z-index: 210; }
+.tl-mode { margin-bottom: 12px; }
+@media (min-width: 1100px) { .ins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; } .ins-grid > .ui-card { margin: 0; } }
 </style>
 </head>
 <body>
@@ -648,7 +676,7 @@ function seedData() {
 
 /* db.staff = [{id, name}] — сотрудники графика (порядок = порядок в списке)
    db.roster = { 'ГГГГ-ММ-ДД': { idСотрудника: 'd' | 'n' } } — нет записи = выходной */
-function normDb(d) { d = d || {}; d.machines = d.machines || []; d.staff = d.staff || []; d.roster = d.roster || {}; d.att = d.att || {}; d.batches = d.batches || {}; d.users = d.users || {}; d.props = d.props || {}; d.reqs = d.reqs || {}; d.reps = d.reps || {}; d.tools = d.tools || {}; return d; }
+function normDb(d) { d = d || {}; d.machines = d.machines || []; d.staff = d.staff || []; d.roster = d.roster || {}; d.att = d.att || {}; d.batches = d.batches || {}; d.users = d.users || {}; d.props = d.props || {}; d.reqs = d.reqs || {}; d.reps = d.reps || {}; d.tools = d.tools || {}; d.catalog = d.catalog || {}; return d; }
 let db = normDb(Store.load() || seedData());
 /* ===================== ОБЛАКО (Supabase) =====================
    Как это работает: весь остальной код по-прежнему меняет объект db и
@@ -656,15 +684,16 @@ let db = normDb(Store.load() || seedData());
    сервере, и отправляет только изменившиеся строки. Каждые 12 секунд
    (и при возврате в приложение) подтягиваются изменения других людей. */
 const Sync = { enabled: CLOUD, ready: false, busy: false, again: false, dirty: false, queued: false,
-  online: true, error: null, snap: { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {} }, loading: {}, t: null, started: false,
+  online: true, error: null, snap: { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {}, k: {} }, loading: {}, t: null, started: false,
   noRoster: false,     // noRoster = в базе ещё нет таблиц графика (не выполнен setup2.sql)
   noAtt: false,        // noAtt = в базе ещё нет таблицы явки (не выполнен setup3.sql)
   noV4: false,         // noV4 = нет архива партий и пользователей (не выполнен setup4.sql)
   noV5: false,         // noV5 = нет таблицы предложений смен (не выполнен setup5.sql)
   noV7: false,         // noV7 = нет таблиц запросов на смену (не выполнен setup7.sql)
   noV8: false,         // noV8 = нет таблицы базы инструмента (не выполнен setup8.sql)
+  noV12: true,         // noV12 = нет таблицы справочника пластин (setup12.sql); пока не загрузили — справочник из приложения
   schema: 0 };         // версия базы из app_meta (6 = выполнен setup6.sql)
-const SYNC_KEYS = ['m', 'e', 'c', 's', 'r', 'a', 'b', 'u', 'p', 'q', 'y', 't'];
+const SYNC_KEYS = ['m', 'e', 'c', 's', 'r', 'a', 'b', 'u', 'p', 'q', 'y', 't', 'k'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -696,7 +725,9 @@ async function restAll(path) {            // сервер отдаёт макс�
 
 /* db -> строки таблиц */
 function toRows(d) {
-  const rows = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {} };
+  const rows = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {}, k: {} };
+  if (!Sync.noV12) for (const c of Object.values(d.catalog || {}))
+    rows.k[c.id] = { id: c.id, kind: c.kind || 'insert', data: { iso: c.iso, mat: c.mat, grp: c.grp, note: c.note || '' }, updated_at: c.updated_at || new Date().toISOString() };
   if (!Sync.noV8) for (const t of Object.values(d.tools || {}))
     rows.t[t.id] = { id: t.id, name: t.name, spec: t.spec || null, kind: t.kind || null, note: t.note || null, updated_at: t.updated_at || new Date().toISOString() };
   if (!Sync.noV7 && !Sync.noRoster) {
@@ -734,7 +765,7 @@ function toRows(d) {
   return rows;
 }
 function serialize(rows) {
-  const s = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {} };
+  const s = { m: {}, e: {}, c: {}, s: {}, r: {}, a: {}, b: {}, u: {}, p: {}, q: {}, y: {}, t: {}, k: {} };
   for (const k of SYNC_KEYS) for (const id in rows[k]) s[k][id] = JSON.stringify(rows[k][id]);
   return s;
 }
@@ -794,6 +825,10 @@ async function syncPush() {
       const ct = T ? changed('t') : [], dt = T ? removed('t') : [];
       if (ct.length) await up('tools', ct);
       if (dt.length) await del('tools', dt);
+      const K = !Sync.noV12 && can('setup');                  // справочник пластин меняют наладчик и админ
+      const ck = K ? changed('k') : [], dk = K ? removed('k') : [];
+      if (ck.length) await up('catalog', ck);
+      if (dk.length) await del('catalog', dk);
       const de = removed('e'), dm = removed('m'), dc = removed('c');
       const dr = R ? removed('r') : [], ds = R ? removed('s') : [], da = A ? removed('a') : [];
       if (de.length) await del('shift_entries', de);
@@ -829,7 +864,7 @@ function save() {
 
 /* получение данных с сервера. Возвращает true, если что-то изменилось */
 async function syncPull(first) {
-  const flags0 = [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.noV8, Sync.schema].join();   // смена состояния базы (выполнен SQL) — тоже повод перерисовать
+  const flags0 = [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.noV8, Sync.noV12, Sync.schema].join();   // смена состояния базы (выполнен SQL) — тоже повод перерисовать
   const [ms, es, cs] = await Promise.all([
     restAll('machines?select=id,data&order=id'),
     restAll('shift_entries?select=*&order=id'),
@@ -893,6 +928,14 @@ async function syncPull(first) {
     if (/PGRST2|42P01|does not exist|schema cache|^404/.test(e.message)) Sync.noV8 = true;
     else throw e;
   }
+  let cats = [];
+  try {                                            // справочник пластин (setup12.sql)
+    cats = await restAll('catalog?select=*&order=id');
+    Sync.noV12 = false;
+  } catch (e) {
+    if (/PGRST2|42P01|does not exist|schema cache|^404/.test(e.message)) Sync.noV12 = true;
+    else throw e;
+  }
   let as = [];
   if (!Sync.noRoster) {
     try {                                          // таблица явки (появляется после setup3.sql)
@@ -916,7 +959,7 @@ async function syncPull(first) {
     return true;
   }
   if (Sync.dirty || Sync.busy || Sync.queued) return false;   // у нас есть неотправленные правки — не затираем
-  const flagsChanged = flags0 !== [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.noV8, Sync.schema].join();
+  const flagsChanged = flags0 !== [Sync.noRoster, Sync.noAtt, Sync.noV4, Sync.noV5, Sync.noV7, Sync.noV8, Sync.noV12, Sync.schema].join();
   const old = {};
   db.machines.forEach(m => { old[m.id] = m; });
   const byId = {};
@@ -942,6 +985,8 @@ async function syncPull(first) {
   const before = JSON.stringify(db, strip);
   let staff = db.staff, roster = db.roster, att = db.att, batches = db.batches, users = db.users, props = db.props, reqs = db.reqs, reps = db.reps, tools = db.tools;
   if (!Sync.noV8) { tools = {}; for (const t of tls) tools[t.id] = { id: t.id, name: t.name, spec: t.spec || '', kind: t.kind || '', note: t.note || '', updated_at: t.updated_at }; }
+  let catalog = db.catalog;
+  if (!Sync.noV12) { catalog = {}; for (const c of cats) { const x = c.data || {}; catalog[c.id] = { id: c.id, kind: c.kind, iso: x.iso || '', mat: x.mat || 'P', grp: x.grp || '', note: x.note || '', updated_at: c.updated_at }; } }
   if (!Sync.noV7) {
     reqs = {}; reps = {};
     for (const q of qs) reqs[q.id] = { id: q.id, day: q.day, shift: q.shift, need: q.need, note: q.note || null, status: q.status, created_by: q.created_by || null, created_tg: q.created_tg == null ? null : +q.created_tg, created_at: q.created_at };
@@ -965,7 +1010,7 @@ async function syncPull(first) {
     roster = {};
     for (const r of rs) (roster[r.day] = roster[r.day] || {})[r.staff_id] = r.shift;
   }
-  db = { machines, staff, roster, att, batches, users, props, reqs, reps, tools };
+  db = { machines, staff, roster, att, batches, users, props, reqs, reps, tools, catalog };
   const after = JSON.stringify(db, strip);
   Sync.snap = serialize(toRows(db));
   Store.save(db);
@@ -1033,7 +1078,7 @@ function gateView() {
 }
 /* Версия приложения. При КАЖДОМ обновлении файла меняйте номер и дату здесь:
    по ним видно, что у сотрудника открылась новая версия. */
-const APP_VERSION = '1.40';
+const APP_VERSION = '1.41';
 const APP_DATE = '19.12.2026';
 const footerHtml = () => `<div class="app-version">SwissControl · v${APP_VERSION} · ${APP_DATE}</div>`;
 const viewHtml = () => updBanner() + tabHtml() + footerHtml() + navHtml();
@@ -1180,6 +1225,7 @@ function modal(title, fields, onSave, onDelete, init, okLabel) {
     if (f.type === 'select') input = `<select name="${f.k}">${f.options.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (f.type === 'date') input = `<input name="${f.k}" type="date" value="${esc(v)}" ${f.min ? `min="${esc(f.min)}"` : ''}>`;
     else if (f.type === 'textarea') input = `<textarea name="${f.k}" rows="${f.rows || 4}">${esc(v)}</textarea>`;
+    else if (f.type === 'ins') input = `<input type="hidden" name="${f.k}" value="${esc(v)}"><div class="ins-sel" data-insfield="${f.k}">${insSelHtml(v)}</div>`;
     else if (f.type === 'cycle') input = `<div class="cyc-in"><input name="${f.k}" type="text" value="${esc(v)}" placeholder="${esc(f.ph || '')}" autocomplete="off" data-cyc ${coarse() ? 'readonly' : ''}><button type="button" class="cyc-btn" data-cycwheel="${f.k}">🕓</button></div><div class="cyc-hint" data-cychint="${f.k}">${v ? esc(cycHint(v)) : ''}</div>`;
     else {
       const isNum = f.type === 'number', zero = isNum && String(v).trim() !== '' && num(v) === 0;   // 0 не подставляем — показываем подсказкой
@@ -1805,26 +1851,34 @@ const Actions = {
   toolEdit(d) {
     const m = curM(), t = m.tools.find(x => x.id === d.id);
     const n = slotNo(tKey(t.code));
+    const cur = t.ins || (catFind(t.spec) || {}).id || '';
     modal(tKey(t.code) + ' · инструмент', [
       { k: 'name', label: 'Название', value: t.name, list: tlNames() },
-      { k: 'spec', label: 'Пластина / размер', value: t.spec, list: tlSpecs() },
+      { k: 'ins', label: 'Пластина', type: 'ins', value: cur },
+      { k: 'spec', label: 'Размер — если без пластины (сверло Ø, фреза, метчик…)', value: cur || looksInsert(t.spec) ? '' : t.spec },
       { k: 'ofs', label: 'Номер корректора', value: t.ofs || '', ph: n + ' — как позиция' }
     ], o => {
+      const c = catGet(o.ins);
+      if (!c && looksInsert(o.spec)) { alert('«' + o.spec + '» — это пластина. Выберите её из справочника.'); return false; }
       const ofs = (o.ofs.match(/\d+/) || [''])[0];
-      t.name = o.name; t.spec = o.spec; t.ofs = ofs && +ofs !== n ? String(+ofs) : '';
+      t.name = o.name; t.spec = c ? c.iso : o.spec; if (c) t.ins = c.id; else delete t.ins; t.ofs = ofs && +ofs !== n ? String(+ofs) : '';
       toolsScan(); save(); rerender();
-    });
+    }, null, w => insSizeToggle(w));
   },
   toolChange(d) {
     if (!user) return Actions.setName();
     const m = curM(), t = m.tools.find(x => x.id === d.id);
+    const cur = t.ins || (catFind(t.spec) || {}).id || '', hasIns = !!cur || looksInsert(t.spec);
     modal('Замена: ' + t.code + ' ' + t.name, [
       { k: 'reason', label: 'Причина', type: 'select', options: REASONS, value: 'Износ' },
-      { k: 'spec', label: 'Что установлено (пластина / размер)', value: t.spec },
+      hasIns ? { k: 'ins', label: 'Какая пластина установлена', type: 'ins', value: cur } : { k: 'spec', label: 'Что установлено (размер)', value: t.spec },
       { k: 'comment', label: 'Комментарий', value: '' }
     ], o => {
-      m.changes.push({ id: uid(), ts: new Date().toISOString(), who: user, code: t.code, tool: t.name, reason: o.reason, spec: o.spec, comment: o.comment });
-      t.spec = o.spec || t.spec;
+      let spec = o.spec;
+      if (hasIns) { const c = catGet(o.ins); if (!c) { alert('Выберите пластину из справочника'); return false; } spec = c.iso; t.ins = c.id; }
+      else if (looksInsert(spec)) { alert('«' + spec + '» — это пластина. Выберите её из справочника: сначала «Изменить» инструмент и укажите пластину.'); return false; }
+      m.changes.push({ id: uid(), ts: new Date().toISOString(), who: user, code: t.code, tool: t.name, reason: o.reason, spec, comment: o.comment });
+      t.spec = spec || t.spec;
       toolsScan(); save(); rerender();
     });
   },
@@ -3727,11 +3781,14 @@ function tlCards() {
     </div>`;
   }).join('');
 }
+ui.tl.mode = 'ins';
 function viewToolLib() {
   if (toolsScan()) setTimeout(save, 0);
+  const seg = `<div class="seg tl-mode">${[['ins', '🔩 Пластины'], ['tools', '🔧 Весь инструмент']].map(([v, l]) => `<div class="seg-i ${ui.tl.mode === v ? 'on' : ''}" data-act="tlMode" data-v="${v}">${l}</div>`).join('')}</div>`;
+  if (ui.tl.mode === 'ins') return header('Инструмент', 'Справочник пластин', false) + seg + viewInserts();
   const all = tlList(), on = all.filter(t => tlWhere(t).length).length;
   const warn = !toolsOn() ? (isOwner() || can('setup') ? '<div class="ui-card"><div class="warn-box" style="margin:0">🔧 Чтобы база инструмента сохранялась и её можно было редактировать, выполните один раз <b>setup8.sql</b> в Supabase. Пока показываю то, что стоит на станках.</div></div>' : '') : '';
-  return header('Инструмент', `в базе ${all.length} · стоит на станках ${on}`, false) + warn +
+  return header('Инструмент', `в базе ${all.length} · стоит на станках ${on}`, false) + seg + warn +
     `<div class="ui-card tl-bar">
       <input type="text" id="tl-q" placeholder="Поиск: название, пластина, №станка, T…" value="${esc(ui.tl.q)}">
       <div class="seg">${[['all', 'Все'], ['on', 'Стоят сейчас'], ['off', 'Не используются']].map(([v, l]) => `<div class="seg-i ${ui.tl.f === v ? 'on' : ''}" data-act="tlFilter" data-v="${v}">${l}</div>`).join('')}</div>
@@ -3844,25 +3901,43 @@ function toolPicker(m, code) {
     <div class="input-group"><input id="tp-q" type="text" placeholder="Поиск в базе: название, пластина, Ø…" autocomplete="off"></div>
     <div class="tp-list" id="tp-list">${rows('')}</div>
     <div class="input-group"><label>Название</label><input name="name" type="text" list="dl-tpn" autocomplete="off"><datalist id="dl-tpn">${tlNames().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist></div>
-    <div class="input-group"><label>Пластина / размер</label><input name="spec" type="text" list="dl-tps" autocomplete="off"><datalist id="dl-tps">${tlSpecs().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist></div>
+    <div class="input-group"><label>Пластина</label><input type="hidden" name="ins" value=""><div class="ins-sel" data-insfield="ins">${insSelHtml('')}</div></div>
+    <div class="input-group" id="tp-size"><label>Размер — для инструмента без пластины (сверло Ø, фреза, метчик, гравер…)</label><input name="spec" type="text" autocomplete="off" placeholder="например 5.0 или M6x1"></div>
     <div class="input-group"><label>Номер корректора</label><input name="ofs" type="text" inputmode="numeric" placeholder="${slotNo(code)} — как позиция"></div>
     <div class="row"><button class="action-button secondary" data-m="x">Отмена</button><button class="action-button" data-m="ok">Поставить</button></div></div>`;
   const q = w.querySelector('#tp-q'), L = w.querySelector('#tp-list'), nm = w.querySelector('[name="name"]'), sp = w.querySelector('[name="spec"]'), of = w.querySelector('[name="ofs"]');
+  const ins = w.querySelector('[name="ins"]'), insBox = w.querySelector('[data-insfield="ins"]');
+  const syncSize = () => { w.querySelector('#tp-size').style.display = ins.value ? 'none' : ''; };
+  const setIns = id => { ins.value = id || ''; insBox.innerHTML = insSelHtml(ins.value); syncSize(); };
+  ins.addEventListener('change', syncSize);
   q.addEventListener('input', () => { L.innerHTML = rows(q.value); });
   w.addEventListener('click', e => {
     const it = e.target.closest('[data-tp]');
-    if (it) { const t = base.find(x => x.id === it.dataset.tp); nm.value = t.name; sp.value = t.spec || ''; L.querySelectorAll('.tp-i').forEach(x => x.classList.toggle('on', x === it)); return; }
+    if (it) {
+      const t = base.find(x => x.id === it.dataset.tp); nm.value = t.name;
+      const c = catFind(t.spec); if (c) { setIns(c.id); sp.value = ''; } else { setIns(''); sp.value = looksInsert(t.spec) ? '' : (t.spec || ''); }
+      L.querySelectorAll('.tp-i').forEach(x => x.classList.toggle('on', x === it)); return;
+    }
     const b = e.target.closest('[data-m]');
     if (e.target === w || (b && b.dataset.m === 'x')) return w.remove();
     if (b && b.dataset.m === 'ok') {
       const name = nm.value.trim(); if (!name) { alert('Выберите инструмент из списка или впишите название'); return; }
-      const ofs = (of.value.match(/\d+/) || [''])[0], t = { id: uid(), code, name, spec: sp.value.trim(), ofs: ofs && +ofs !== slotNo(code) ? String(+ofs) : '' };
+      const c = catGet(ins.value), size = sp.value.trim();
+      if (!c && looksInsert(size)) { alert('«' + size + '» — это пластина. Выберите её из справочника (кнопка «Выбрать пластину»), вписывать вручную нельзя.'); return; }
+      const ofs = (of.value.match(/\d+/) || [''])[0], t = { id: uid(), code, name, spec: c ? c.iso : size, ofs: ofs && +ofs !== slotNo(code) ? String(+ofs) : '' };
+      if (c) t.ins = c.id;
       m.tools.push(t); toolLog(m, t, 'Установлен'); toolsScan(); save(); w.remove(); rerender();
     }
   });
   document.body.appendChild(w);
   const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   if (!touch) q.focus();
+}
+// поле «Размер» прячем, когда выбрана пластина
+function insSizeToggle(w) {
+  const ins = w.querySelector('[name="ins"]'), sp = w.querySelector('[name="spec"]'); if (!ins || !sp) return;
+  const g = sp.closest('.input-group'), f = () => { g.style.display = ins.value ? 'none' : ''; if (ins.value) sp.value = ''; };
+  ins.addEventListener('change', f); f();
 }
 function toolMoveTo(m, t, code) {
   const from = tKey(t.code); ui.tmove = null;
@@ -4128,6 +4203,261 @@ Object.assign(Actions, {
       ['Отмена', '']]);
   }
 });
+
+/* =====================================================================
+   СПРАВОЧНИК ПЛАСТИН (v1.41)
+   Пластины выбираются только из справочника: одно ISO-обозначение — одна запись,
+   отдельно для стали (P) и цветмета (N). Хранится в таблице catalog (setup12.sql);
+   без неё (или без связи) — встроенный список из 50 популярных пластин.
+   На станке у инструмента: t.ins — id пластины, t.spec — её ISO-код (для показа и истории).
+   ===================================================================== */
+const CAT_SEED = [["CCMT 060202", "P", "turn", ""], ["CCMT 060204", "P", "turn", ""], ["CCGT 060202", "N", "turn", "полированная, острая кромка"], ["CCGT 060204", "N", "turn", "полированная, острая кромка"], ["CCMT 09T304", "P", "turn", ""], ["CCMT 09T308", "P", "turn", ""], ["CCGT 09T302", "N", "turn", "полированная, острая кромка"], ["CCGT 09T304", "N", "turn", "полированная, острая кромка"], ["DCMT 070202", "P", "turn", ""], ["DCMT 070204", "P", "turn", ""], ["DCGT 070202", "N", "turn", "полированная, острая кромка"], ["DCMT 11T304", "P", "turn", ""], ["DCMT 11T308", "P", "turn", ""], ["DCGT 11T302", "N", "turn", "полированная, острая кромка"], ["DCGT 11T304", "N", "turn", "полированная, острая кромка"], ["VCMT 110302", "P", "turn", ""], ["VCMT 110304", "P", "turn", ""], ["VCGT 110302", "N", "turn", "полированная, острая кромка"], ["VCGT 110304", "N", "turn", "полированная, острая кромка"], ["VCMT 160404", "P", "turn", ""], ["VCGT 160404", "N", "turn", "полированная, острая кромка"], ["TCMT 090204", "P", "turn", ""], ["TCGT 090202", "N", "turn", "полированная, острая кромка"], ["TCMT 110204", "P", "turn", ""], ["TCGT 110202", "N", "turn", "полированная, острая кромка"], ["TCMT 16T304", "P", "turn", ""], ["SCMT 09T304", "P", "turn", ""], ["WNMG 060404", "P", "turn", ""], ["WNMG 080404", "P", "turn", ""], ["WNMG 080408", "P", "turn", ""], ["CNMG 120404", "P", "turn", ""], ["CNMG 120408", "P", "turn", ""], ["DNMG 110404", "P", "turn", ""], ["DNMG 150604", "P", "turn", ""], ["VNMG 160404", "P", "turn", ""], ["16ER 1.0 ISO", "P", "thread", ""], ["16ER 1.5 ISO", "P", "thread", ""], ["16ER 2.0 ISO", "P", "thread", ""], ["16ER A60", "P", "thread", "частичный профиль 60°, шаг 0.5–1.5"], ["16IR 1.0 ISO", "P", "thread", ""], ["16IR 1.5 ISO", "P", "thread", ""], ["MGMN 150-G", "P", "groove", ""], ["MGMN 200-G", "P", "groove", ""], ["MGMN 300-M", "P", "groove", ""], ["MGMN 400-M", "P", "groove", ""], ["MRMN 200", "P", "groove", "полный радиус R1.0"], ["MRMN 300", "P", "groove", "полный радиус R1.5"], ["WCMX 030208", "P", "drill", ""], ["WCMX 040208", "P", "drill", ""], ["TNMG 160404", "P", "turn", ""]];
+const INS_GRP = { turn: 'Точение', thread: 'Резьба', groove: 'Канавки и отрезка', drill: 'Свёрла со сменными пластинами' };
+const INS_MAT = { P: { t: 'Сталь', s: 'P · сталь', c: '#2F6FD6', bg: '#E6EFFC' }, N: { t: 'Цветмет', s: 'N · цветмет', c: '#1E8E4F', bg: '#E2F4EA' } };
+const LAT = { 'А': 'A', 'В': 'B', 'С': 'C', 'Е': 'E', 'Н': 'H', 'К': 'K', 'М': 'M', 'О': 'O', 'Р': 'P', 'Т': 'T', 'Х': 'X', 'У': 'Y' };
+// «сс 0904», «CCMT09T304» → «CC 0904», «CCMT 09T304»
+function insNorm(t) {
+  let x = String(t || '').toUpperCase().replace(/[АВСЕНКМОРТХУ]/g, c => LAT[c]).replace(/,/g, '.').replace(/\s+/g, ' ').trim();
+  const m = /^([A-Z]{4})\s?(\d{2}(?:T\d|\d{2})\d{2})$/.exec(x); if (m) return m[1] + ' ' + m[2];
+  const g = /^(M[GR][MG]N)\s?(\d{3})(?:\s?-?\s?([A-Z]+))?$/.exec(x); if (g) return g[1] + ' ' + g[2] + (g[3] ? '-' + g[3] : '');
+  const r = /^(\d{2}[EI][RL])\s?(.*)$/.exec(x); if (r) return r[1] + (r[2] ? ' ' + r[2].replace(/(\d)(ISO)/, '$1 $2') : '');
+  return x;
+}
+const insKey = t => insNorm(t).replace(/[^A-Z0-9.]/g, '');
+const insId = (iso, mat) => 'ins-' + insKey(iso) + '-' + mat;
+function insGroupOf(iso) {
+  const x = insNorm(iso);
+  if (/^\d{2}[EI][RL]/.test(x)) return 'thread';
+  if (/^M[GR][MG]N/.test(x)) return 'groove';
+  if (/^(WCMX|SPMG|SOMT|WCMT)/.test(x)) return 'drill';
+  return 'turn';
+}
+// похоже на пластину? (тогда «размер» вписывать нельзя — только выбрать из справочника)
+const looksInsert = t => { const x = insNorm(t); return /^[CDVWTSRK][A-Z]{1,3}\s?\d{2,4}/.test(x) || /^M[GR][MG]N/.test(x) || /^\d{2}[EI][RL]\b/.test(x) || /^[EI]R\d{2}\b/.test(x) || /^(WCMX|SPMG)/.test(x); };
+const catOn = () => !(Sync.enabled && Sync.noV12);
+function catItems() {
+  const own = Object.values(db.catalog || {}).filter(c => c && c.iso);
+  if (own.length || (Sync.enabled && !Sync.noV12)) return own;
+  return CAT_SEED.map(([iso, mat, grp, note]) => ({ id: insId(iso, mat), kind: 'insert', iso, mat, grp, note, seed: true }));
+}
+const catGet = id => (id ? catItems().find(c => c.id === id) || null : null);
+// найти пластину по тексту (для старых записей): сначала точное совпадение, потом краткая запись CC0904 → CCMT/CCGT 09T304
+function catFind(t, mat) {
+  const k = insKey(t); if (!k) return null;
+  const all = catItems(), same = all.filter(c => insKey(c.iso) === k);
+  if (same.length) return same.find(c => c.mat === (mat || 'P')) || same[0];
+  return null;
+}
+const insWhere = c => db.machines.flatMap(m => (m.tools || []).filter(t => t.ins === c.id).map(t => ({ m, code: tKey(t.code), name: t.name })));
+const matBadge = mat => { const M = INS_MAT[mat] || INS_MAT.P; return `<span class="mat-b" style="color:${M.c};background:${M.bg}">${M.s}</span>`; };
+
+/* ----- расшифровка ISO 1832 ----- */
+const ISO_SHAPE = { C: 'ромб 80°', D: 'ромб 55°', V: 'ромб 35°', W: 'тригон 80° («ломаный треугольник»)', T: 'треугольник 60°', S: 'квадрат 90°', R: 'круглая', K: 'параллелограмм 55°' };
+const ISO_CLEAR = { N: '0° — негативная, работают обе стороны', B: '5° — позитивная', C: '7° — позитивная', P: '11° — позитивная', E: '20° — позитивная' };
+const ISO_TOL = { M: 'M — прессованная, обычная точность', G: 'G — шлифованная, точная (±0,025 мм)', E: 'E — точная', H: 'H — высокоточная', U: 'U — грубая' };
+const ISO_TYPE = { M: 'отверстие, стружколом с одной стороны', G: 'отверстие, стружколом с двух сторон', T: 'отверстие с зенковкой 40–60°, стружколом с одной стороны', W: 'отверстие с зенковкой, без стружколома', N: 'без отверстия и стружколома', R: 'без отверстия, стружколом с одной стороны', A: 'отверстие, без стружколома', H: 'отверстие с зенковкой 70–90°, стружколом с одной стороны', X: 'особая форма (по каталогу производителя)' };
+const ISO_EDGE = { C: { '06': 6.4, '09': 9.7, '12': 12.9, '16': 16.1 }, D: { '07': 7.75, '11': 11.6, '15': 15.5 }, V: { '11': 11.1, '16': 16.6 }, T: { '09': 9.6, '11': 11, '16': 16.5 }, W: { '03': 3.8, '04': 4.3, '05': 5.4, '06': 6.5, '08': 8.7 }, S: { '09': 9.525, '12': 12.7 } };
+const ISO_THICK = { '01': 1.59, 'T1': 1.98, '02': 2.38, '03': 3.18, 'T3': 3.97, '04': 4.76, '06': 6.35 };
+function insDecode(iso) {
+  const x = insNorm(iso), out = [];
+  let m = /^([A-Z])([A-Z])([A-Z])([A-Z]) (\d{2})(T\d|\d{2})(\d{2})/.exec(x);
+  if (m) {
+    const [, f, cl, tol, ty, sz, th, rr] = m, e = (ISO_EDGE[f] || {})[sz];
+    out.push([f, 'форма: ' + (ISO_SHAPE[f] || '?')], [cl, 'задний угол: ' + (ISO_CLEAR[cl] || '?')], [tol, 'допуск: ' + (ISO_TOL[tol] || '?')], [ty, 'крепление: ' + (ISO_TYPE[ty] || '?')],
+      [sz, 'размер: ' + (e ? 'режущая кромка ≈ ' + String(e).replace('.', ',') + ' мм' : 'код размера ' + sz)],
+      [th, 'толщина: ' + (ISO_THICK[th] ? String(ISO_THICK[th]).replace('.', ',') + ' мм' : th)],
+      [rr, 'радиус при вершине: ' + (rr === '00' ? 'острая' : 'R' + String(+rr / 10).replace('.', ','))]);
+    if (f === 'W' && ty === 'X') out.push(['', 'пластина для сверла со сменными пластинами (U-сверло)']);
+    else if (cl === 'N') out.push(['', 'негативная: прочнее, обычно для Doosan/Romi и черновой работы']);
+    else if (ty === 'T' || ty === 'G' && tol === 'G') out.push(['', 'позитивная: малое усилие резания — для тонких деталей на продольниках']);
+    return out;
+  }
+  m = /^(\d{2})([EI])([RL])\s?(.*)$/.exec(x);
+  if (m) {
+    const [, sz, ei, rl, tail] = m, IC = { '11': '1/4″', '16': '3/8″', '22': '1/2″' };
+    out.push([sz, 'размер: кромка ' + sz + ' мм' + (IC[sz] ? ' (вписанная окружность ' + IC[sz] + ')' : '')], [ei, ei === 'E' ? 'наружная резьба' : 'внутренняя резьба'], [rl, rl === 'R' ? 'правое исполнение' : 'левое исполнение']);
+    let t = /^(\d+(?:\.\d+)?)\s?ISO$/.exec(tail);
+    if (t) out.push([tail, 'полный профиль: метрическая 60°, шаг ' + t[1].replace('.', ',') + ' мм']);
+    else if (/^A60$/.test(tail)) out.push([tail, 'частичный профиль 60°: шаги 0,5–1,5 мм']);
+    else if (/^AG60$/.test(tail)) out.push([tail, 'частичный профиль 60°: шаги 0,5–3,0 мм']);
+    else if (/^G60$/.test(tail)) out.push([tail, 'частичный профиль 60°: шаги 1,75–3,0 мм']);
+    else if (tail) out.push([tail, 'профиль/шаг по каталогу']);
+    return out;
+  }
+  m = /^M([GR])([MG])N (\d{3})(?:-([A-Z]+))?/.exec(x);
+  if (m) {
+    const [, gr, , w, cb] = m, mm = +w / 100;
+    out.push(['M' + gr + m[2] + 'N', gr === 'G' ? 'двусторонняя канавочная/отрезная пластина, прямая кромка' : 'двусторонняя канавочная пластина с полным радиусом'],
+      [w, 'ширина: ' + String(mm).replace('.', ',') + ' мм' + (gr === 'R' ? ', радиус R' + String(mm / 2).replace('.', ',') : '')]);
+    if (cb) out.push([cb, cb === 'G' ? 'стружколом для отрезки и канавок' : cb === 'M' ? 'универсальный стружколом' : 'стружколом ' + cb]);
+    return out;
+  }
+  return [['', 'обозначение не по ISO — расшифровка по каталогу производителя']];
+}
+
+/* ----- картинка формы (SVG): синяя — сталь, зелёная — цветмет; оранжевая точка — рабочая вершина ----- */
+function insSvg(iso, mat, px) {
+  const x = insNorm(iso), M = INS_MAT[mat] || INS_MAT.P, f = x[0], ty = x[3];
+  const P = pts => pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+  let body = '', tip = null, hole = true;
+  const poly = (pts) => { body = `<polygon points="${P(pts)}" fill="${M.bg}" stroke="${M.c}" stroke-width="3" stroke-linejoin="round"/>`; };
+  const rh = ang => { const a = 44, b = a * Math.tan(ang / 2 * Math.PI / 180); poly([[50 - a, 50], [50, 50 - b], [50 + a, 50], [50, 50 + b]]); tip = [50 - a, 50]; };
+  if (/^\d{2}[EI][RL]/.test(x)) {                                   // резьбовая «лежачая»: треугольник с зубом
+    poly([[50, 10], [90, 80], [10, 80]]); tip = [50, 10];
+    body += `<polygon points="44,22 50,8 56,22" fill="${M.c}"/>`;
+  } else if (/^M[GR][MG]N/.test(x)) {                                // канавочная двусторонняя
+    const r = x[1] === 'R';
+    body = `<path d="M${r ? '16,38 Q8,50 16,62' : '12,38 L12,62'} L30,62 L36,70 L64,70 L70,62 L${r ? '84,62 Q92,50 84,38' : '88,62 L88,38'} L70,38 L64,30 L36,30 L30,38 Z" fill="${M.bg}" stroke="${M.c}" stroke-width="3" stroke-linejoin="round"/>`;
+    tip = [r ? 10 : 12, 50]; hole = false;
+  } else if (f === 'C') rh(80); else if (f === 'D' || f === 'K') rh(55); else if (f === 'V') rh(35);
+  else if (f === 'T') { poly([[50, 8], [92, 82], [8, 82]]); tip = [8, 82]; }
+  else if (f === 'S') { poly([[14, 14], [86, 14], [86, 86], [14, 86]]); tip = [14, 14]; }
+  else if (f === 'R') { body = `<circle cx="50" cy="50" r="40" fill="${M.bg}" stroke="${M.c}" stroke-width="3"/>`; tip = [10, 50]; }
+  else if (f === 'W') {                                             // тригон 80°
+    const v = [-90, 30, 150].map(a => [50 + 44 * Math.cos(a * Math.PI / 180), 54 + 44 * Math.sin(a * Math.PI / 180)]);
+    const mid = (a, b) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; return [50 + (mx - 50) * 1.45, 54 + (my - 54) * 1.45]; };
+    poly([v[0], mid(v[0], v[1]), v[1], mid(v[1], v[2]), v[2], mid(v[2], v[0])]); tip = v[2];
+  } else { poly([[14, 30], [86, 30], [86, 70], [14, 70]]); hole = false; }
+  if (ty === 'N' || ty === 'R') hole = false;
+  return `<svg class="ins-svg" viewBox="0 0 100 100" width="${px || 44}" height="${px || 44}">${body}${hole ? `<circle cx="50" cy="${f === 'W' ? 54 : 50}" r="${f === 'V' ? 6 : 9}" fill="#fff" stroke="${M.c}" stroke-width="2.5"/>` : ''}${tip ? `<circle cx="${tip[0]}" cy="${tip[1]}" r="5" fill="#E28743"/>` : ''}</svg>`;
+}
+
+/* ----- окно «что за пластина» (кнопка ⓘ) ----- */
+function insInfo(id) {
+  const c = catGet(id); if (!c) return;
+  const wh = insWhere(c);
+  const w = document.createElement('div'); w.className = 'modal-bg ins-top';
+  w.innerHTML = `<div class="modal"><div class="ins-info-h">${insSvg(c.iso, c.mat, 120)}<div><div class="ins-iso big" data-notr>${esc(c.iso)}</div>${matBadge(c.mat)} <span class="muted">${esc(INS_GRP[c.grp] || '')}</span>${c.note ? `<div class="muted mt">${esc(c.note)}</div>` : ''}</div></div>
+    <div class="ins-dec">${insDecode(c.iso).map(([k, v]) => `<div class="ins-dec-r"><b data-notr>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>
+    <div class="muted" style="margin:8px 0">Оранжевая точка — рабочая вершина. Синяя пластина — для стали, зелёная — для цветмета.</div>
+    ${wh.length ? `<div class="tl-where">${wh.map(x => `<span class="tl-m">№${esc(String(fleetNo(x.m) || x.m.num))} · ${esc(x.code)}</span>`).join('')}</div>` : '<div class="muted">Сейчас ни на одном станке</div>'}
+    <button class="action-button secondary mt" data-x>Закрыть</button></div>`;
+  w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); });
+  document.body.appendChild(w);
+}
+
+/* ----- выбор пластины из справочника ----- */
+ui.insCh = { q: '', mat: '', grp: '' };
+function insChoose(cur, cb) {
+  const w = document.createElement('div'); w.className = 'modal-bg ins-top';
+  const st = ui.insCh;
+  const list = () => {
+    const q = insKey(st.q);
+    const items = catItems().filter(c => (!st.mat || c.mat === st.mat) && (!st.grp || c.grp === st.grp) && (!q || insKey(c.iso).includes(q) || tlNorm(c.note).includes(tlNorm(st.q))))
+      .sort((a, b) => Object.keys(INS_GRP).indexOf(a.grp) - Object.keys(INS_GRP).indexOf(b.grp) || a.iso.localeCompare(b.iso) || a.mat.localeCompare(b.mat));
+    return items.length ? items.map(c => `<div class="ins-row ${c.id === cur ? 'on' : ''}" data-pick="${esc(c.id)}">${insSvg(c.iso, c.mat, 40)}<div class="ins-row-t"><span class="ins-iso" data-notr>${esc(c.iso)}</span> ${matBadge(c.mat)}<div class="muted">${esc(INS_GRP[c.grp] || '')}${c.note ? ' · ' + esc(c.note) : ''}</div></div><button class="ins-i" data-info="${esc(c.id)}" title="Расшифровка">i</button></div>`).join('')
+      : `<div class="muted" style="padding:12px">Нет в справочнике.${can('setup') ? ' Добавьте кнопкой ниже.' : ' Попросите наладчика добавить.'}</div>`;
+  };
+  const chips = () => `<div class="ins-chips">${[['', 'Все'], ['P', 'Сталь'], ['N', 'Цветмет']].map(([v, l]) => `<span class="chip ${st.mat === v ? 'on' : ''}" data-mat="${v}">${l}</span>`).join('')}<span class="chip-sep"></span>${[['', 'Все виды']].concat(Object.entries(INS_GRP)).map(([v, l]) => `<span class="chip ${st.grp === v ? 'on' : ''}" data-grp="${v}">${l}</span>`).join('')}</div>`;
+  w.innerHTML = `<div class="modal"><h3>Пластина из справочника</h3>
+    <div class="input-group"><input id="insch-q" type="text" placeholder="Поиск: CCMT 09, VCGT, 16ER, MGMN…" value="${esc(st.q)}" autocomplete="off"></div>
+    <div id="insch-chips">${chips()}</div><div class="ins-list" id="insch-list">${list()}</div>
+    <div class="row">${can('setup') ? '<button class="action-button secondary" data-add>＋ Новая в справочник</button>' : ''}<button class="action-button secondary" data-x>Отмена</button></div></div>`;
+  const upd = () => { w.querySelector('#insch-list').innerHTML = list(); w.querySelector('#insch-chips').innerHTML = chips(); };
+  w.querySelector('#insch-q').addEventListener('input', e => { st.q = e.target.value; upd(); });
+  w.addEventListener('click', e => {
+    const inf = e.target.closest('[data-info]'); if (inf) { e.stopPropagation(); return insInfo(inf.dataset.info); }
+    const pk = e.target.closest('[data-pick]'); if (pk) { w.remove(); return cb(pk.dataset.pick); }
+    const mt = e.target.closest('[data-mat]'); if (mt) { st.mat = mt.dataset.mat; return upd(); }
+    const gr = e.target.closest('[data-grp]'); if (gr) { st.grp = gr.dataset.grp; return upd(); }
+    if (e.target.closest('[data-add]')) { w.remove(); return insAdd(id => cb(id)); }
+    if (e.target === w || e.target.closest('[data-x]')) w.remove();
+  });
+  document.body.appendChild(w);
+  if (!coarse()) w.querySelector('#insch-q').focus();
+}
+// блок «Пластина» внутри окон (поле type: 'ins')
+function insSelHtml(id) {
+  const c = catGet(id);
+  return c ? `<div class="ins-sel-in">${insSvg(c.iso, c.mat, 38)}<div class="ins-row-t"><span class="ins-iso" data-notr>${esc(c.iso)}</span> ${matBadge(c.mat)}<div class="muted">тап — выбрать другую</div></div><button type="button" class="ins-i" data-insinfo="${esc(c.id)}">i</button><button type="button" class="ins-clr" data-insclr title="Без пластины">✕</button></div>`
+    : '<div class="ins-sel-empty">＋ Выбрать пластину из справочника</div>';
+}
+document.addEventListener('click', e => {
+  const f = e.target.closest && e.target.closest('[data-insfield]'); if (!f) return;
+  const inp = f.parentNode.querySelector(`input[name="${f.dataset.insfield}"]`);
+  const set = id => { inp.value = id || ''; f.innerHTML = insSelHtml(id); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+  const inf = e.target.closest('[data-insinfo]'); if (inf) return insInfo(inf.dataset.insinfo);
+  if (e.target.closest('[data-insclr]')) return set('');
+  insChoose(inp.value, set);
+});
+
+/* ----- добавить пластину в справочник (наладчик, админ) ----- */
+function insAdd(done) {
+  modal('Новая пластина в справочник', [
+    { k: 'iso', label: 'ISO-код (как на коробке): CCMT 09T304, 16ER 1.0 ISO, MGMN 200-G', value: '' },
+    { k: 'mat', label: 'Для чего', type: 'select', options: ['Сталь (P)', 'Цветмет (N)'], value: 'Сталь (P)' },
+    { k: 'note', label: 'Заметка (сплав, производитель, где лежат…)', value: '' }
+  ], o => {
+    const iso = insNorm(o.iso), mat = /N/.test(o.mat) ? 'N' : 'P';
+    if (!iso) { alert('Введите ISO-код'); return false; }
+    if (insDecode(iso)[0][0] === '' && !confirm('Не распознал ISO-код «' + iso + '». Всё равно добавить?')) return false;
+    const id = insId(iso, mat);
+    if (catItems().some(c => c.id === id)) { alert('Такая пластина уже есть в справочнике'); if (done) done(id); return; }
+    catSeedToDb();
+    db.catalog[id] = { id, kind: 'insert', iso, mat, grp: insGroupOf(iso), note: o.note || '', updated_at: new Date().toISOString() };
+    save(); rerender(); if (done) done(id);
+  }, null, w => {
+    const inp = w.querySelector('[name="iso"]'), sel = w.querySelector('[name="mat"]');
+    inp.insertAdjacentHTML('afterend', '<div class="ins-prev" id="ins-prev"></div>');
+    const pv = () => { const iso = insNorm(inp.value), mat = /N/.test(sel.value) ? 'N' : 'P'; w.querySelector('#ins-prev').innerHTML = iso ? `<div class="ins-info-h">${insSvg(iso, mat, 64)}<div class="ins-dec">${insDecode(iso).map(([k, v]) => `<div class="ins-dec-r"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div></div>` : ''; };
+    inp.addEventListener('input', pv); sel.addEventListener('change', pv);
+  });
+}
+// локально (без базы) справочник живёт в db.catalog — первая правка переносит туда встроенный список
+function catSeedToDb() { if (!Object.keys(db.catalog || {}).length) { db.catalog = {}; catItems().forEach(c => { const x = Object.assign({}, c); delete x.seed; db.catalog[c.id] = x; }); } }
+
+/* ----- вкладка «Инструмент» → раздел «Пластины» ----- */
+ui.insL = { q: '', mat: '', grp: '', on: false };
+function insCards() {
+  const st = ui.insL, q = insKey(st.q);
+  let items = catItems().map(c => ({ c, wh: insWhere(c) }));
+  if (st.on) items = items.filter(x => x.wh.length);
+  if (st.mat) items = items.filter(x => x.c.mat === st.mat);
+  if (st.grp) items = items.filter(x => x.c.grp === st.grp);
+  if (q) items = items.filter(x => insKey(x.c.iso).includes(q) || x.wh.some(w => ('N' + (fleetNo(w.m) || w.m.num) + w.code).includes(q)));
+  items.sort((a, b) => b.wh.length - a.wh.length || Object.keys(INS_GRP).indexOf(a.c.grp) - Object.keys(INS_GRP).indexOf(b.c.grp) || a.c.iso.localeCompare(b.c.iso) || a.c.mat.localeCompare(b.c.mat));
+  if (!items.length) return '<div class="empty">Ничего не найдено</div>';
+  return items.map(({ c, wh }) => `<div class="ui-card ins-card ${wh.length ? 'tl-on' : ''}" ${can('setup') ? `data-act="insEdit" data-id="${esc(c.id)}"` : ''}>
+      <div class="ins-card-h">${insSvg(c.iso, c.mat, 52)}<div class="ins-row-t"><div><span class="ins-iso" data-notr>${esc(c.iso)}</span> ${matBadge(c.mat)}</div><div class="muted">${esc(INS_GRP[c.grp] || '')}${c.note ? ' · ' + esc(c.note) : ''}</div></div>
+      <button class="ins-i" data-act="insInfo" data-id="${esc(c.id)}" title="Расшифровка">i</button></div>
+      <div class="tl-where">${wh.length ? wh.map(w => `<span class="tl-m">№${esc(String(fleetNo(w.m) || w.m.num))} · ${esc(w.code)}</span>`).join('') : '<span class="muted">сейчас ни на одном станке</span>'}</div>
+    </div>`).join('');
+}
+// записи на станках, где пластина вписана руками (до справочника)
+function insLegacy() { return db.machines.flatMap(m => (m.tools || []).filter(t => !t.ins && looksInsert(t.spec)).map(t => ({ m, t }))); }
+function viewInserts() {
+  const st = ui.insL, all = catItems(), used = all.filter(c => insWhere(c).length).length, leg = insLegacy();
+  return `<div class="ui-card tl-bar">
+      <input type="text" id="ins-q" placeholder="Поиск: CCMT 09, VCGT, 16ER, №станка…" value="${esc(st.q)}">
+      <div class="ins-chips">${[['', 'Все'], ['P', 'Сталь'], ['N', 'Цветмет']].map(([v, l]) => `<span class="chip ${st.mat === v ? 'on' : ''}" data-act="insF" data-k="mat" data-v="${v}">${l}</span>`).join('')}<span class="chip-sep"></span><span class="chip ${st.on ? 'on' : ''}" data-act="insF" data-k="on" data-v="1">Стоят сейчас</span></div>
+      <div class="ins-chips">${[['', 'Все виды']].concat(Object.entries(INS_GRP)).map(([v, l]) => `<span class="chip ${st.grp === v ? 'on' : ''}" data-act="insF" data-k="grp" data-v="${v}">${l}</span>`).join('')}</div>
+    </div>
+    ${!catOn() && (isOwner() || can('setup')) ? '<div class="ui-card"><div class="warn-box" style="margin:0">Справочник пока встроенный: таблица catalog в базе не найдена.</div></div>' : ''}
+    ${leg.length ? `<div class="ui-card ins-legacy"><b>⚠ Вписано вручную, не из справочника: ${leg.length}</b><div class="muted">${leg.slice(0, 12).map(x => '№' + esc(String(fleetNo(x.m) || x.m.num)) + ' ' + esc(tKey(x.t.code)) + ' — ' + esc(x.t.spec)).join(' · ')}${leg.length > 12 ? ' …' : ''}</div><div class="muted">При следующей замене или наладке выберите пластину из справочника.</div></div>` : ''}
+    <div id="ins-list" class="ins-grid">${insCards()}</div>
+    ${can('setup') ? '<button class="action-button" data-act="insAddBtn">＋ Добавить пластину в справочник</button>' : ''}
+    <div class="muted mt">В справочнике ${all.length} · стоят на станках ${used}. Пластины выбираются только отсюда — так одна и та же пластина везде записана одинаково. Кнопка «i» — расшифровка обозначения.</div>`;
+}
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'ins-q') { ui.insL.q = e.target.value; const l = document.getElementById('ins-list'); if (l) l.innerHTML = insCards(); }
+});
+Object.assign(Actions, {
+  insF(d) { const st = ui.insL; if (d.k === 'on') st.on = !st.on; else st[d.k] = st[d.k] === d.v ? '' : d.v; rerender(); },
+  insInfo(d) { insInfo(d.id); },
+  insAddBtn() { insAdd(); },
+  tlMode(d) { ui.tl.mode = d.v; rerender(); },
+  insEdit(d) {
+    const c = catGet(d.id); if (!c) return;
+    const wh = insWhere(c);
+    modal(c.iso + ' · ' + INS_MAT[c.mat].t, [{ k: 'note', label: 'Заметка (сплав, производитель, где лежат…)', value: c.note || '' }], o => {
+      catSeedToDb(); const x = db.catalog[c.id]; if (!x) return;
+      x.note = o.note || ''; x.updated_at = new Date().toISOString(); save(); rerender();
+    }, wh.length ? null : () => { catSeedToDb(); delete db.catalog[c.id]; save(); rerender(); }, w => {
+      w.querySelector('.input-group').insertAdjacentHTML('beforebegin', `<div class="ins-info-h" style="margin-bottom:10px">${insSvg(c.iso, c.mat, 72)}<div class="muted">${wh.length ? 'Стоит на: ' + wh.map(x => '№' + (fleetNo(x.m) || x.m.num) + ' ' + x.code).join(', ') + '. Удалить можно, когда её снимут со всех станков.' : 'Сейчас ни на одном станке — можно удалить.'}</div></div>`);
+    });
+  }
+});
+needPerm('setup', ['insEdit', 'insAddBtn']);
 
 const TABS = [
   { k: 'machines', ico: '🏭', t: 'Станки' },
